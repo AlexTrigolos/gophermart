@@ -12,6 +12,7 @@ type Server struct {
 	Config           Config
 	Logger           *zap.Logger
 	LoggerMiddleware func(http.Handler) http.Handler
+	GzipMiddleware   func(http.Handler) http.Handler
 }
 
 func PrepareServer() (*Server, error) {
@@ -30,6 +31,7 @@ func PrepareServer() (*Server, error) {
 		Config:           config,
 		Logger:           logger,
 		LoggerMiddleware: middleware.LoggerMiddleware(logger),
+		GzipMiddleware:   middleware.GzipMiddleware,
 	}
 	return server, nil
 }
