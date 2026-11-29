@@ -8,6 +8,7 @@ import (
 	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5"
 
 	"github.com/AlexTrigolos/gophermart/internal/config"
+	migrateDB "github.com/AlexTrigolos/gophermart/internal/config/db"
 	"github.com/AlexTrigolos/gophermart/internal/model"
 	"github.com/AlexTrigolos/gophermart/internal/router"
 	"go.uber.org/zap"
@@ -57,7 +58,16 @@ func (a App) RunApp() error {
 	}
 	defer database.Close()
 
-	db := model.NewDB(database)
+	db, dbDrv, m, err := model.NewDB(database, &migrateDB.MigrationService{})
+
+	defer func() {
+		if dbDrv != nil {
+			(*dbDrv).Close()
+		}
+		if m != nil {
+			m.Close()
+		}
+	}()
 
 	r := router.NewRouter(db)
 

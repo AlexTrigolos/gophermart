@@ -65,8 +65,7 @@ func Test_parseFlagsAndEnvs(t *testing.T) {
 			os.Args = append([]string{os.Args[0]}, tt.args...)
 
 			for _, envData := range tt.env {
-				os.Setenv(envData[0], envData[1])
-				defer func() { os.Unsetenv(envData[0]) }()
+				t.Setenv(envData[0], envData[1])
 			}
 
 			config, err := ParseFlagsAndEnvs()
