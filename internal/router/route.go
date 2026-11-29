@@ -20,7 +20,7 @@ func NewRouter(db DataBase) *Router {
 func (gr *Router) GenerateRoutes(server *config.Server) chi.Router {
 	r := chi.NewRouter()
 
-	r.Use(middleware.ClientIPFromRemoteAddr, middleware.Recoverer)
+	r.Use(middleware.ClientIPFromRemoteAddr, middleware.Recoverer, server.LoggerMiddleware)
 
 	r.Get("/", handler.StatusHandler)
 

@@ -2,7 +2,6 @@ package app
 
 import (
 	"database/sql"
-	"fmt"
 	"log/slog"
 	"os"
 
@@ -46,8 +45,6 @@ func (a App) RunApp() error {
 	}
 	defer logger.Sync()
 
-	Url := "aa"
-	fmt.Println(Url)
 	if err != nil {
 		return logAndReturnError(logger, err)
 	}
@@ -55,7 +52,6 @@ func (a App) RunApp() error {
 	config := server.Config
 
 	database, err := sql.Open("pgx", config.DataBase)
-	fmt.Println(database)
 	if err != nil {
 		return logAndReturnError(logger, err)
 	}
