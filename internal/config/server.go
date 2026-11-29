@@ -3,13 +3,15 @@ package config
 import (
 	"net/http"
 
+	"github.com/AlexTrigolos/gophermart/internal/config/middleware"
 	"go.uber.org/zap"
 )
 
 type Server struct {
-	ListenAndServe func(addr string, handler http.Handler) error
-	Config         Config
-	Logger         *zap.Logger
+	ListenAndServe   func(addr string, handler http.Handler) error
+	Config           Config
+	Logger           *zap.Logger
+	LoggerMiddleware func(http.Handler) http.Handler
 }
 
 func PrepareServer() (*Server, error) {
@@ -24,9 +26,10 @@ func PrepareServer() (*Server, error) {
 	}
 
 	server := &Server{
-		ListenAndServe: http.ListenAndServe,
-		Config:         config,
-		Logger:         logger,
+		ListenAndServe:   http.ListenAndServe,
+		Config:           config,
+		Logger:           logger,
+		LoggerMiddleware: middleware.LoggerMiddleware(logger),
 	}
 	return server, nil
 }
