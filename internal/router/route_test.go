@@ -3,12 +3,9 @@ package router
 import (
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"testing"
 
 	"github.com/AlexTrigolos/gophermart/internal/config"
-	"github.com/AlexTrigolos/gophermart/internal/model"
-	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/go-resty/resty/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -18,22 +15,15 @@ type MockedDB struct{}
 
 func TestNewRouter(t *testing.T) {
 	t.Run("создать новый Router", func(t *testing.T) {
-		database, _, err := sqlmock.New()
-		require.NoError(t, err)
-		defer database.Close()
-
-		db := model.NewDB(database)
-		newRouter := NewRouter(db)
-
-		require.IsType(t, &Router{db: database}, newRouter)
+		newRouter := NewRouter(&MockedDB{})
+		require.IsType(t, &Router{db: &MockedDB{}}, newRouter)
 	})
 }
 
 func TestGenerateRoutes(t *testing.T) {
-	os.Setenv("DATABASE_URI", "postgres://gopher:gopherpassword@localhost:5432/gophermart?sslmode=disable")
-	defer func() { os.Unsetenv("DATABASE_URI") }()
-
 	t.Run("удачный сгенерировали роуты", func(t *testing.T) {
+		t.Setenv("DATABASE_URI", "database_uri")
+
 		gr := NewRouter(&MockedDB{})
 		server, err := config.PrepareServer()
 		require.NoError(t, err)

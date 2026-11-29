@@ -2,7 +2,6 @@ package config
 
 import (
 	"net/http"
-	"os"
 	"reflect"
 	"testing"
 
@@ -13,10 +12,9 @@ import (
 )
 
 func TestPrepareServer(t *testing.T) {
-	os.Setenv("DATABASE_URI", "postgres://gopher:gopherpassword@localhost:5432/gophermart?sslmode=disable")
-	defer func() { os.Unsetenv("DATABASE_URI") }()
-
 	t.Run("создали новый Server", func(t *testing.T) {
+		t.Setenv("DATABASE_URI", "database_uri")
+
 		preparedServer, err := PrepareServer()
 		require.NoError(t, err)
 
@@ -24,7 +22,7 @@ func TestPrepareServer(t *testing.T) {
 
 		expectedServer := &Server{
 			ListenAndServe:   http.ListenAndServe,
-			Config:           Config{Addr: ":8080", DataBase: "postgres://gopher:gopherpassword@localhost:5432/gophermart?sslmode=disable"},
+			Config:           Config{Addr: ":8080", DataBase: "database_uri"},
 			Logger:           logger,
 			LoggerMiddleware: middleware.LoggerMiddleware(logger),
 			GzipMiddleware:   middleware.GzipMiddleware,

@@ -42,7 +42,7 @@ func mockPrepareServer(successes *successes, logger *zap.Logger, err error) func
 	return func() (*config.Server, error) {
 		return &config.Server{
 			ListenAndServe:   mockSuccessListenAndServe(&successes.listen),
-			Config:           config.Config{},
+			Config:           config.Config{DataBase: "postgres://gopher:gopherpassword@localhost:5432/gophermart?sslmode=disable"},
 			Logger:           logger,
 			LoggerMiddleware: mockLoggerMiddleware(&successes.logger),
 			GzipMiddleware:   mockGzipMiddleware(&successes.gzip),
