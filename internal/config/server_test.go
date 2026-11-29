@@ -27,6 +27,7 @@ func TestPrepareServer(t *testing.T) {
 			Config:           Config{Addr: ":8080", DataBase: "postgres://gopher:gopherpassword@localhost:5432/gophermart?sslmode=disable"},
 			Logger:           logger,
 			LoggerMiddleware: middleware.LoggerMiddleware(logger),
+			GzipMiddleware:   middleware.GzipMiddleware,
 		}
 
 		require.IsType(t, expectedServer, preparedServer)
@@ -35,5 +36,6 @@ func TestPrepareServer(t *testing.T) {
 		assert.Equal(t, expectedServer.Config, preparedServer.Config)
 		assert.Equal(t, reflect.TypeOf(expectedServer.Logger), reflect.TypeOf(preparedServer.Logger))
 		assert.Equal(t, reflect.TypeOf(expectedServer.LoggerMiddleware), reflect.TypeOf(preparedServer.LoggerMiddleware))
+		assert.Equal(t, reflect.ValueOf(expectedServer.GzipMiddleware), reflect.ValueOf(preparedServer.GzipMiddleware))
 	})
 }
