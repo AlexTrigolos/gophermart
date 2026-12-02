@@ -5,27 +5,33 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/AlexTrigolos/gophermart/internal/auth"
 	"github.com/AlexTrigolos/gophermart/internal/config/middleware"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
 
+const secretKey = "key"
+
 func TestPrepareServer(t *testing.T) {
 	t.Run("создали новый Server", func(t *testing.T) {
 		t.Setenv("DATABASE_URI", "database_uri")
+		t.Setenv("SECRET_KEY", secretKey)
 
 		preparedServer, err := PrepareServer()
 		require.NoError(t, err)
 
 		logger := zap.NewNop()
+		signedCookie := middleware.NewSignedCookie(auth.NewSigner(secretKey), logger)
 
 		expectedServer := &Server{
-			ListenAndServe:   http.ListenAndServe,
-			Config:           Config{Addr: ":8080", DataBase: "database_uri"},
-			Logger:           logger,
-			LoggerMiddleware: middleware.LoggerMiddleware(logger),
-			GzipMiddleware:   middleware.GzipMiddleware,
+			ListenAndServe:         http.ListenAndServe,
+			Config:                 Config{Addr: ":8080", DataBase: "database_uri", SecretKey: secretKey},
+			Logger:                 logger,
+			LoggerMiddleware:       middleware.LoggerMiddleware(logger),
+			GzipMiddleware:         middleware.GzipMiddleware,
+			SignedCookieMiddleware: signedCookie.SignedCookieMiddleware,
 		}
 
 		require.IsType(t, expectedServer, preparedServer)
@@ -35,5 +41,6 @@ func TestPrepareServer(t *testing.T) {
 		assert.Equal(t, reflect.TypeOf(expectedServer.Logger), reflect.TypeOf(preparedServer.Logger))
 		assert.Equal(t, reflect.TypeOf(expectedServer.LoggerMiddleware), reflect.TypeOf(preparedServer.LoggerMiddleware))
 		assert.Equal(t, reflect.ValueOf(expectedServer.GzipMiddleware), reflect.ValueOf(preparedServer.GzipMiddleware))
+		assert.Equal(t, reflect.TypeOf(expectedServer.SignedCookieMiddleware), reflect.TypeOf(preparedServer.SignedCookieMiddleware))
 	})
 }
