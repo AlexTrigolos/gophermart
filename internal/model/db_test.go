@@ -2,13 +2,16 @@ package model
 
 import (
 	"database/sql"
+	"database/sql/driver"
+	"errors"
 	"testing"
 
+	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/golang-migrate/migrate/v4/database"
 	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5"
-
-	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/jackc/pgerrcode"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -35,4 +38,113 @@ func TestNewDB(t *testing.T) {
 		assert.Equal(t, &DB{db: database}, db)
 		assert.Equal(t, 1, mockMigration.execCount)
 	})
+}
+
+func TestDB_Register(t *testing.T) {
+	id, login, password := "1", "user", "hash"
+
+	database, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer database.Close()
+
+	db := &DB{db: database}
+
+	tests := []struct {
+		name              string
+		willSuccessReturn driver.Result
+		willFailReturn    error
+		wantErr           string
+	}{
+		{
+			name:              "удачная регистрация",
+			willSuccessReturn: sqlmock.NewResult(1, 1),
+			wantErr:           "",
+		},
+		{
+			name:           "ошибка вставки",
+			willFailReturn: &pgconn.PgError{Code: pgerrcode.AdminShutdown, Message: "отключка"},
+			wantErr:        ": отключка (SQLSTATE 57P01)",
+		},
+		{
+			name:           "ошибка вставки (дубликат логина)",
+			willFailReturn: &pgconn.PgError{Code: pgerrcode.UniqueViolation, Message: "уникальности ошибку ты получил"},
+			wantErr:        "conflictLogin",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.wantErr == "" {
+				mock.ExpectExec(`INSERT INTO users \(id, login, password\) VALUES \(\$1, \$2, \$3\)`).
+					WithArgs(id, login, password).
+					WillReturnResult(tt.willSuccessReturn)
+			} else {
+				mock.ExpectExec(`INSERT INTO users \(id, login, password\) VALUES \(\$1, \$2, \$3\)`).
+					WithArgs(id, login, password).
+					WillReturnError(tt.willFailReturn)
+			}
+
+			err = db.Register(t.Context(), id, login, password)
+			if tt.wantErr == "" {
+				require.NoError(t, err)
+			} else {
+				require.ErrorContains(t, err, tt.wantErr)
+			}
+			require.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
+}
+
+func TestDB_Login(t *testing.T) {
+	login := "user"
+
+	database, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer database.Close()
+
+	db := &DB{db: database}
+
+	tests := []struct {
+		name              string
+		willSuccessReturn *sqlmock.Rows
+		willFailReturn    error
+		wantErr           string
+	}{
+		{
+			name:              "удачный логин",
+			willSuccessReturn: sqlmock.NewRows([]string{"id", "login", "password"}).AddRow("1", "user", "hash"),
+			wantErr:           "",
+		},
+		{
+			name:           "нет логина",
+			willFailReturn: sql.ErrNoRows,
+			wantErr:        "noLoginUser",
+		},
+		{
+			name:           "ошибка базы",
+			willFailReturn: errors.New("connection reset"),
+			wantErr:        "connection reset",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.wantErr == "" {
+				mock.ExpectQuery(`SELECT id, login, password FROM users WHERE login = \$1`).
+					WithArgs("user").
+					WillReturnRows(tt.willSuccessReturn)
+			} else {
+				mock.ExpectQuery(`SELECT id, login, password FROM users WHERE login = \$1`).
+					WithArgs("user").
+					WillReturnError(tt.willFailReturn)
+			}
+
+			user, err := db.Login(t.Context(), login)
+			if tt.wantErr == "" {
+				require.NoError(t, err)
+				assert.Equal(t, &User{ID: "1", Login: "user", Password: "hash"}, user)
+			} else {
+				require.ErrorContains(t, err, tt.wantErr)
+			}
+			require.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
 }

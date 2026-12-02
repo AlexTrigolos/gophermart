@@ -1,10 +1,14 @@
 package model
 
 import (
+	"context"
 	"database/sql"
+	"errors"
 
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/golang-migrate/migrate/v4/database"
+	"github.com/jackc/pgerrcode"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type DB struct {
@@ -18,4 +22,47 @@ type MigrationService interface {
 func NewDB(database *sql.DB, migration MigrationService) (*DB, *database.Driver, *migrate.Migrate, error) {
 	dbDrv, m, err := migration.RunMigrations(database)
 	return &DB{db: database}, dbDrv, m, err
+}
+
+func (db *DB) Register(ctx context.Context, id, login, hashed_password string) error {
+	_, err := db.db.ExecContext(
+		ctx,
+		`INSERT INTO users (id, login, password) VALUES ($1, $2, $3)`,
+		id,
+		login,
+		hashed_password,
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) {
+		return err
+	}
+	if pgErr.Code == pgerrcode.UniqueViolation {
+		return ErrConflictLogin
+	}
+
+	return err
+}
+
+func (db *DB) Login(ctx context.Context, login string) (*User, error) {
+	var u User
+	err := db.db.QueryRowContext(
+		ctx,
+		`SELECT id, login, password FROM users WHERE login = $1`,
+		login,
+	).Scan(&u.ID, &u.Login, &u.Password)
+
+	if err == nil {
+		return &u, nil
+	}
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNoLoginUser
+	}
+
+	return nil, err
 }
