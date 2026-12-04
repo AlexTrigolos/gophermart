@@ -1,13 +1,21 @@
 package router
 
 import (
+	"context"
+
 	"github.com/AlexTrigolos/gophermart/internal/config"
 	"github.com/AlexTrigolos/gophermart/internal/handler"
+	handler_api_user "github.com/AlexTrigolos/gophermart/internal/handler/api/user"
+	"github.com/AlexTrigolos/gophermart/internal/model"
+	"github.com/AlexTrigolos/gophermart/internal/service"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 )
 
-type DataBase interface{}
+type DataBase interface {
+	Register(ctx context.Context, id, login, hashed_password string) error
+	Login(ctx context.Context, login string) (*model.DBUser, error)
+}
 
 type Router struct {
 	db DataBase
@@ -22,7 +30,17 @@ func (gr *Router) GenerateRoutes(server *config.Server) chi.Router {
 
 	r.Use(middleware.ClientIPFromRemoteAddr, middleware.Recoverer, server.LoggerMiddleware, server.GzipMiddleware)
 
-	r.Get("/", handler.StatusHandler)
+	authUser := service.NewAuthUser(gr.db, server.Signer)
+	register := handler_api_user.NewRegister(authUser, server.Logger)
+	login := handler_api_user.NewLogin(authUser, server.Logger)
+
+	r.Route("/", func(r chi.Router) {
+		r.Get("/", handler.StatusHandler)
+		r.Route("/api/user", func(r chi.Router) {
+			r.Post("/register", register.RegisterHandler)
+			r.Post("/login", login.LoginHandler)
+		})
+	})
 
 	return r
 }

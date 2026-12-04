@@ -15,6 +15,7 @@ type Server struct {
 	LoggerMiddleware       func(http.Handler) http.Handler
 	GzipMiddleware         func(http.Handler) http.Handler
 	SignedCookieMiddleware func(http.Handler) http.Handler
+	Signer                 *auth.Signer
 }
 
 func PrepareServer() (*Server, error) {
@@ -28,7 +29,8 @@ func PrepareServer() (*Server, error) {
 		return &Server{Logger: logger}, err
 	}
 
-	signedCookie := middleware.NewSignedCookie(auth.NewSigner(config.SecretKey), logger)
+	signer := auth.NewSigner(config.SecretKey)
+	signedCookie := middleware.NewSignedCookie(signer, logger)
 
 	server := &Server{
 		ListenAndServe:         http.ListenAndServe,
@@ -37,6 +39,7 @@ func PrepareServer() (*Server, error) {
 		LoggerMiddleware:       middleware.LoggerMiddleware(logger),
 		GzipMiddleware:         middleware.GzipMiddleware,
 		SignedCookieMiddleware: signedCookie.SignedCookieMiddleware,
+		Signer:                 signer,
 	}
 	return server, nil
 }
