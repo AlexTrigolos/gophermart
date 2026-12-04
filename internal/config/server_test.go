@@ -23,7 +23,8 @@ func TestPrepareServer(t *testing.T) {
 		require.NoError(t, err)
 
 		logger := zap.NewNop()
-		signedCookie := middleware.NewSignedCookie(auth.NewSigner(secretKey), logger)
+		signer := auth.NewSigner(secretKey)
+		signedCookie := middleware.NewSignedCookie(signer, logger)
 
 		expectedServer := &Server{
 			ListenAndServe:         http.ListenAndServe,
@@ -32,6 +33,7 @@ func TestPrepareServer(t *testing.T) {
 			LoggerMiddleware:       middleware.LoggerMiddleware(logger),
 			GzipMiddleware:         middleware.GzipMiddleware,
 			SignedCookieMiddleware: signedCookie.SignedCookieMiddleware,
+			Signer:                 signer,
 		}
 
 		require.IsType(t, expectedServer, preparedServer)
@@ -42,5 +44,6 @@ func TestPrepareServer(t *testing.T) {
 		assert.Equal(t, reflect.TypeOf(expectedServer.LoggerMiddleware), reflect.TypeOf(preparedServer.LoggerMiddleware))
 		assert.Equal(t, reflect.ValueOf(expectedServer.GzipMiddleware), reflect.ValueOf(preparedServer.GzipMiddleware))
 		assert.Equal(t, reflect.TypeOf(expectedServer.SignedCookieMiddleware), reflect.TypeOf(preparedServer.SignedCookieMiddleware))
+		assert.Equal(t, expectedServer.Signer, preparedServer.Signer)
 	})
 }
