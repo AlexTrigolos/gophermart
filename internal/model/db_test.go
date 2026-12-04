@@ -145,7 +145,7 @@ func TestDB_Login(t *testing.T) {
 			user, err := db.Login(t.Context(), login)
 			if tt.wantErr == "" {
 				require.NoError(t, err)
-				assert.Equal(t, &User{ID: "1", Login: "user", Password: "hash"}, user)
+				assert.Equal(t, &DBUser{ID: "1", Login: "user", Password: "hash"}, user)
 			} else {
 				require.ErrorContains(t, err, tt.wantErr)
 			}
