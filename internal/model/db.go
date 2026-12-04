@@ -48,8 +48,8 @@ func (db *DB) Register(ctx context.Context, id, login, hashed_password string) e
 	return err
 }
 
-func (db *DB) Login(ctx context.Context, login string) (*User, error) {
-	var u User
+func (db *DB) Login(ctx context.Context, login string) (*DBUser, error) {
+	var u DBUser
 	err := db.db.QueryRowContext(
 		ctx,
 		`SELECT id, login, password FROM users WHERE login = $1`,
