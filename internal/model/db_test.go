@@ -66,8 +66,13 @@ func TestDB_Register(t *testing.T) {
 			wantErr:        ": отключка (SQLSTATE 57P01)",
 		},
 		{
-			name:           "ошибка вставки (дубликат логина)",
+			name:           "ошибка вставки (дубликат)",
 			willFailReturn: &pgconn.PgError{Code: pgerrcode.UniqueViolation, Message: "уникальности ошибку ты получил"},
+			wantErr:        "уникальности ошибку ты получил",
+		},
+		{
+			name:           "ошибка вставки (дубликат логина)",
+			willFailReturn: &pgconn.PgError{Code: pgerrcode.UniqueViolation, Message: "уникальности ошибку ты получил", ConstraintName: "users_login_uniq"},
 			wantErr:        "conflictLogin",
 		},
 	}
