@@ -1,5 +1,5 @@
 CREATE TABLE orders (
-    id TEXT NOT NULL UNIQUE CHECK (length(id) > 0),
+    id TEXT NOT NULL CONSTRAINT order_id_uniq UNIQUE CHECK (length(id) > 0),
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     status TEXT NOT NULL DEFAULT 'NEW' CHECK (status IN ('NEW', 'PROCESSING', 'INVALID', 'PROCESSED')),
     accrual NUMERIC(18,2) CHECK (accrual >= 0),

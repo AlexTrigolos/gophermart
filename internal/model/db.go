@@ -41,7 +41,7 @@ func (db *DB) Register(ctx context.Context, id, login, hashed_password string) e
 	if !errors.As(err, &pgErr) {
 		return err
 	}
-	if pgErr.Code == pgerrcode.UniqueViolation {
+	if pgErr.Code == pgerrcode.UniqueViolation && pgErr.ConstraintName == "users_login_uniq" {
 		return ErrConflictLogin
 	}
 
