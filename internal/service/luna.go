@@ -2,7 +2,6 @@ package service
 
 import (
 	"errors"
-	"fmt"
 	"strconv"
 )
 
@@ -12,7 +11,6 @@ func CheckLuna(str string) (bool, error) {
 		return false, err
 	}
 
-	fmt.Println(num)
 	if num < 1 {
 		return false, errors.New("не валидный номер")
 	}
