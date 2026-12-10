@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strconv"
 
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/golang-migrate/migrate/v4/database"
@@ -65,4 +66,24 @@ func (db *DB) Login(ctx context.Context, login string) (*DBUser, error) {
 	}
 
 	return nil, err
+}
+
+func (db *DB) UserBalance(ctx context.Context, userID string) (*UserBalance, error) {
+	balance, witdrawn := "", ""
+	err := db.db.QueryRowContext(ctx, `SELECT balance, withdrawn FROM users WHERE id = $1`, userID).Scan(&balance, &witdrawn)
+	if err != nil {
+		return &UserBalance{}, err
+	}
+
+	bal, err := strconv.ParseFloat(balance, 64)
+	if err != nil {
+		return &UserBalance{}, err
+	}
+
+	wit, err := strconv.ParseFloat(witdrawn, 64)
+	if err != nil {
+		return &UserBalance{}, err
+	}
+
+	return &UserBalance{Balance: bal, Withdrawn: wit}, err
 }

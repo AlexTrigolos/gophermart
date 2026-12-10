@@ -153,3 +153,63 @@ func TestDB_Login(t *testing.T) {
 		})
 	}
 }
+
+func TestDB_UserBalance(t *testing.T) {
+	userID := "userID"
+
+	database, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer database.Close()
+
+	db := &DB{db: database}
+
+	tests := []struct {
+		name              string
+		willSuccessReturn *sqlmock.Rows
+		willFailReturn    error
+		err               string
+	}{
+		{
+			name:              "удачное получение баланса",
+			willSuccessReturn: sqlmock.NewRows([]string{"balance", "withdrawn"}).AddRow("3681.381", "3871293.4234"),
+			err:               "",
+		},
+		{
+			name:              "баланса не число",
+			willSuccessReturn: sqlmock.NewRows([]string{"balance", "withdrawn"}).AddRow("ваваыва", "3871293.4234"),
+			err:               "strconv.ParseFloat: parsing \"ваваыва\": invalid syntax",
+		},
+		{
+			name:              "трата баллов не число",
+			willSuccessReturn: sqlmock.NewRows([]string{"balance", "withdrawn"}).AddRow("3681.381", "ваваыва"),
+			err:               "strconv.ParseFloat: parsing \"ваваыва\": invalid syntax",
+		},
+		{
+			name:           "ошибка базы",
+			willFailReturn: errors.New("connection reset"),
+			err:            "connection reset",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.willSuccessReturn != nil {
+				mock.ExpectQuery(`SELECT balance, withdrawn FROM users WHERE id = \$1`).
+					WithArgs(userID).
+					WillReturnRows(tt.willSuccessReturn)
+			} else {
+				mock.ExpectQuery(`SELECT balance, withdrawn FROM users WHERE id = \$1`).
+					WithArgs(userID).
+					WillReturnError(tt.willFailReturn)
+			}
+			balance, err := db.UserBalance(t.Context(), userID)
+			if tt.err == "" {
+				require.NoError(t, err)
+				assert.Equal(t, &UserBalance{Balance: 3681.381, Withdrawn: 3871293.4234}, balance)
+			} else {
+				require.ErrorContains(t, err, tt.err)
+				assert.Equal(t, &UserBalance{}, balance)
+			}
+			require.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
+}
