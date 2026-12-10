@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/AlexTrigolos/gophermart/internal/auth"
 	"github.com/AlexTrigolos/gophermart/internal/config"
 	"github.com/AlexTrigolos/gophermart/internal/model"
 	"github.com/go-resty/resty/v2"
@@ -21,6 +22,9 @@ func (*MockedDB) Register(ctx context.Context, id, login, hashed_password string
 func (*MockedDB) Login(ctx context.Context, login string) (*model.DBUser, error) {
 	return &model.DBUser{ID: "1", Login: "l", Password: "p"}, nil
 }
+func (*MockedDB) UserBalance(ctx context.Context, userID string) (*model.UserBalance, error) {
+	return &model.UserBalance{Balance: 1, Withdrawn: 1}, nil
+}
 
 func TestNewRouter(t *testing.T) {
 	t.Run("создать новый Router", func(t *testing.T) {
@@ -30,7 +34,7 @@ func TestNewRouter(t *testing.T) {
 }
 
 func TestGenerateRoutes(t *testing.T) {
-	t.Run("удачный сгенерировали роуты", func(t *testing.T) {
+	t.Run("удачно сгенерировали роуты", func(t *testing.T) {
 		t.Setenv("DATABASE_URI", "database_uri")
 		t.Setenv("SECRET_KEY", "secretKey")
 
@@ -62,6 +66,70 @@ func TestGenerateRoutes(t *testing.T) {
 
 			assert.NotEqual(t, http.StatusNotFound, resp.StatusCode(), "http страница не найдена")
 			assert.NotEqual(t, http.StatusInternalServerError, resp.StatusCode(), "ошибка выполнения")
+		}
+	})
+
+	t.Run("удачно сгенерировали роуты с авторизацией", func(t *testing.T) {
+		secretKey := "secretKey"
+		t.Setenv("DATABASE_URI", "database_uri")
+		t.Setenv("SECRET_KEY", secretKey)
+
+		gr := NewRouter(&MockedDB{})
+		server, err := config.PrepareServer()
+		require.NoError(t, err)
+		router := gr.GenerateRoutes(server)
+
+		srv := httptest.NewServer(router)
+		defer srv.Close()
+
+		validCookie := &http.Cookie{
+			Name:     string(auth.CookieName),
+			Value:    auth.NewSigner(secretKey).Sign("abc"),
+			Path:     "/",
+			MaxAge:   auth.CookieMaxAge,
+			HttpOnly: true,
+			SameSite: http.SameSiteLaxMode,
+			Secure:   true,
+		}
+
+		requests := []struct {
+			name     string
+			method   string
+			path     string
+			cookie   *http.Cookie
+			wantCode int
+		}{
+			{
+				name:     "удачный вход с валидной кукой",
+				method:   http.MethodGet,
+				path:     "/api/user/balance",
+				cookie:   validCookie,
+				wantCode: http.StatusOK,
+			},
+			{
+				name:     "без куки — 401",
+				method:   http.MethodGet,
+				path:     "/api/user/balance",
+				cookie:   nil,
+				wantCode: http.StatusUnauthorized,
+			},
+		}
+
+		for _, reqCase := range requests {
+			t.Run(reqCase.name, func(t *testing.T) {
+				req := resty.New().R()
+				req.Method = reqCase.method
+				req.URL = srv.URL + reqCase.path
+
+				if reqCase.cookie != nil {
+					req.SetCookie(reqCase.cookie)
+				}
+
+				resp, err := req.Send()
+				require.NoError(t, err)
+
+				assert.Equal(t, reqCase.wantCode, resp.StatusCode())
+			})
 		}
 	})
 }
