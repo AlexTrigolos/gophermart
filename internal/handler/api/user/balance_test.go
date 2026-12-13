@@ -21,7 +21,7 @@ const validUserID = "dc2ee267-d789-48dd-a52d-243be81729bb"
 
 type MockBalanceOK struct{}
 
-func (*MockBalanceOK) UserBalance(ctx context.Context, userID string) (*model.UserBalance, error) {
+func (*MockBalanceOK) UserBalance(userID string) (*model.UserBalance, error) {
 	return &model.UserBalance{
 		Balance:   1250.50,
 		Withdrawn: 300.00,
@@ -30,17 +30,18 @@ func (*MockBalanceOK) UserBalance(ctx context.Context, userID string) (*model.Us
 
 type MockBalanceError struct{}
 
-func (*MockBalanceError) UserBalance(ctx context.Context, userID string) (*model.UserBalance, error) {
+func (*MockBalanceError) UserBalance(userID string) (*model.UserBalance, error) {
 	return nil, errors.New("сбой БД")
 }
 
 func TestNewBalance(t *testing.T) {
 	logger := zap.NewNop()
 	t.Run("создать новый Balance", func(t *testing.T) {
-		b := NewBalance(&MockBalanceOK{}, logger)
-		expected := &Balance{db: &MockBalanceOK{}, logger: logger}
+		mock := &MockBalanceOK{}
+		b := NewBalance(mock, logger)
+		expected := &Balance{balance: mock, logger: logger}
 		require.IsType(t, expected, b)
-		assert.Equal(t, expected.db, b.db)
+		assert.Equal(t, expected.balance, b.balance)
 		assert.Equal(t, expected.logger, b.logger)
 	})
 }
@@ -93,7 +94,7 @@ func TestBalance_BalanceHandler(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			b := Balance{db: tt.balance, logger: logger}
+			b := Balance{balance: tt.balance, logger: logger}
 
 			handler.Get("/api/user/balance", func(w http.ResponseWriter, r *http.Request) {
 				if tt.userID != "" {

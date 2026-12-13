@@ -1,10 +1,9 @@
 package handler_api_user
 
 import (
-	"context"
+	"bytes"
 	"encoding/json"
 	"net/http"
-	"time"
 
 	"github.com/AlexTrigolos/gophermart/internal/auth"
 	"github.com/AlexTrigolos/gophermart/internal/model"
@@ -12,16 +11,16 @@ import (
 )
 
 type BalanceInfo interface {
-	UserBalance(ctx context.Context, userID string) (*model.UserBalance, error)
+	UserBalance(userID string) (*model.UserBalance, error)
 }
 
 type Balance struct {
-	db     BalanceInfo
-	logger *zap.Logger
+	balance BalanceInfo
+	logger  *zap.Logger
 }
 
-func NewBalance(db BalanceInfo, logger *zap.Logger) *Balance {
-	return &Balance{db: db, logger: logger}
+func NewBalance(balance BalanceInfo, logger *zap.Logger) *Balance {
+	return &Balance{balance: balance, logger: logger}
 }
 
 func (b *Balance) BalanceHandler(w http.ResponseWriter, r *http.Request) {
@@ -32,10 +31,7 @@ func (b *Balance) BalanceHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-
-	userBalance, err := b.db.UserBalance(ctx, userID)
+	userBalance, err := b.balance.UserBalance(userID)
 	if err != nil {
 		b.logger.Error("не удалось получить данные баланса", zap.String("Error", err.Error()))
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
@@ -43,12 +39,14 @@ func (b *Balance) BalanceHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
 
-	enc := json.NewEncoder(w)
-	if err := enc.Encode(*userBalance); err != nil {
-		b.logger.Error("сжатие ответа", zap.String("Error", err.Error()))
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(*userBalance); err != nil {
+		b.logger.Error("не удалось закодировать ответ", zap.String("Error", err.Error()))
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		return
 	}
+
+	w.WriteHeader(http.StatusOK)
+	w.Write(buf.Bytes())
 }

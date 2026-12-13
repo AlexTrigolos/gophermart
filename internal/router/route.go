@@ -51,7 +51,8 @@ func (gr *Router) GenerateRoutes(server *config.Server) chi.Router {
 		})
 	})
 
-	balance := handler_api_user.NewBalance(gr.db, server.Logger)
+	balanceService := service.NewBalanceService(gr.db)
+	balance := handler_api_user.NewBalance(balanceService, server.Logger)
 	orderService := service.NewOrderService(gr.db, gr.statusOrder)
 	postOrder := handler_api_user.NewPostOrder(orderService, server.Logger)
 
