@@ -10,67 +10,94 @@ import (
 
 func Test_parseFlagsAndEnvs(t *testing.T) {
 	tests := []struct {
-		name      string
-		env       [][2]string
-		args      []string
-		runAddr   string
-		DataBase  string
-		SecretKey string
-		wantErr   string
+		name        string
+		env         [][2]string
+		args        []string
+		runAddr     string
+		dataBase    string
+		secretKey   string
+		accrualAddr string
+		wantErr     string
 	}{
 		{
-			name:      "не указаны флаги и env",
-			env:       [][2]string{},
-			args:      []string{},
-			runAddr:   ":8080",
-			DataBase:  "",
-			SecretKey: "",
-			wantErr:   "секретный ключ не указан",
+			name:        "не указаны флаги и env runAddr",
+			env:         [][2]string{},
+			args:        []string{},
+			runAddr:     "",
+			dataBase:    "",
+			secretKey:   "",
+			accrualAddr: "",
+			wantErr:     "адрес и порт не указаны",
 		},
 		{
-			name:      "не указаны флаги и env, но есть секретный ключ для подписания куки",
-			env:       [][2]string{{"SECRET_KEY", "env_secret_key"}},
-			args:      []string{},
-			runAddr:   ":8080",
-			DataBase:  "",
-			SecretKey: "secret_key",
-			wantErr:   "нет настроек базы данных",
+			name:        "не указаны флаги и env dataBase",
+			env:         [][2]string{},
+			args:        []string{"-a=:9091"},
+			runAddr:     ":9091",
+			dataBase:    "",
+			secretKey:   "",
+			accrualAddr: "",
+			wantErr:     "нет настроек базы данных",
 		},
 		{
-			name:      "не указаны флаги и env, но есть секретный ключ и бд",
-			env:       [][2]string{{"DATABASE_URI", "env_db_string"}, {"SECRET_KEY", "env_secret_key"}},
-			args:      []string{},
-			runAddr:   ":8080",
-			DataBase:  "env_db_string",
-			SecretKey: "env_secret_key",
-			wantErr:   "",
+			name:        "не указаны флаги и env secretKey",
+			env:         [][2]string{},
+			args:        []string{"-a=:9091", "-d=flag_db_string"},
+			runAddr:     ":9091",
+			dataBase:    "flag_db_string",
+			secretKey:   "",
+			accrualAddr: "",
+			wantErr:     "секретный ключ не указан",
 		},
 		{
-			name:      "флаги указаны но нет env",
-			env:       [][2]string{},
-			args:      []string{"-a=:9091", "-d=flag_db_string", "-s=flag_secret_key"},
-			runAddr:   ":9091",
-			DataBase:  "flag_db_string",
-			SecretKey: "flag_secret_key",
-			wantErr:   "",
+			name:        "не указаны флаги и env accrualAddr",
+			env:         [][2]string{},
+			args:        []string{"-a=:9091", "-d=flag_db_string", "-s=flag_secret_key"},
+			runAddr:     ":9091",
+			dataBase:    "flag_db_string",
+			secretKey:   "flag_secret_key",
+			accrualAddr: "",
+			wantErr:     "нет адреса системы расчёта начислений",
 		},
 		{
-			name:      "флаги не указаны но есть env",
-			env:       [][2]string{{"RUN_ADDRESS", ":9099"}, {"DATABASE_URI", "env_db_string"}, {"SECRET_KEY", "env_secret_key"}},
-			args:      []string{},
-			runAddr:   ":9099",
-			DataBase:  "env_db_string",
-			SecretKey: "env_secret_key",
-			wantErr:   "",
+			name: "не указаны флаги, есть env",
+			env: [][2]string{
+				{"RUN_ADDRESS", ":9099"},
+				{"DATABASE_URI", "env_db_string"},
+				{"SECRET_KEY", "env_secret_key"},
+				{"ACCRUAL_SYSTEM_ADDRESS", "env_accrual_addr"},
+			},
+			args:        []string{},
+			runAddr:     ":9099",
+			dataBase:    "env_db_string",
+			secretKey:   "env_secret_key",
+			accrualAddr: "env_accrual_addr",
+			wantErr:     "",
 		},
 		{
-			name:      "флаги и env указаны",
-			env:       [][2]string{{"RUN_ADDRESS", ":9099"}, {"DATABASE_URI", "env_db_string"}, {"SECRET_KEY", "env_secret_key"}},
-			args:      []string{"-a=:9091", "-d=flag_db_string", "-s=flag_secret_key"},
-			runAddr:   ":9099",
-			DataBase:  "env_db_string",
-			SecretKey: "flag_secret_key",
-			wantErr:   "",
+			name:        "не указаны env, есть флаги",
+			env:         [][2]string{},
+			args:        []string{"-a=:9091", "-d=flag_db_string", "-s=flag_secret_key", "-r=flag_accrual_addr"},
+			runAddr:     ":9091",
+			dataBase:    "flag_db_string",
+			secretKey:   "flag_secret_key",
+			accrualAddr: "flag_accrual_addr",
+			wantErr:     "",
+		},
+		{
+			name: "указаны флаги и env",
+			env: [][2]string{
+				{"RUN_ADDRESS", ":9099"},
+				{"DATABASE_URI", "env_db_string"},
+				{"SECRET_KEY", "env_secret_key"},
+				{"ACCRUAL_SYSTEM_ADDRESS", "env_accrual_addr"},
+			},
+			args:        []string{"-a=:9091", "-d=flag_db_string", "-s=flag_secret_key", "-r=flag_accrual_addr"},
+			runAddr:     ":9099",
+			dataBase:    "env_db_string",
+			secretKey:   "env_secret_key",
+			accrualAddr: "env_accrual_addr",
+			wantErr:     "",
 		},
 	}
 	for _, tt := range tests {
@@ -89,7 +116,9 @@ func Test_parseFlagsAndEnvs(t *testing.T) {
 			} else {
 				require.NoError(t, err)
 				assert.Equal(t, tt.runAddr, config.Addr)
-				assert.Equal(t, tt.DataBase, config.DataBase)
+				assert.Equal(t, tt.dataBase, config.DataBase)
+				assert.Equal(t, tt.secretKey, config.SecretKey)
+				assert.Equal(t, tt.accrualAddr, config.AccrualAddr)
 			}
 		})
 	}

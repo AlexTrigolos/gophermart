@@ -9,13 +9,13 @@ import (
 )
 
 type Server struct {
-	ListenAndServe         func(addr string, handler http.Handler) error
-	Config                 Config
-	Logger                 *zap.Logger
-	LoggerMiddleware       func(http.Handler) http.Handler
-	GzipMiddleware         func(http.Handler) http.Handler
-	SignedCookieMiddleware func(http.Handler) http.Handler
-	Signer                 *auth.Signer
+	ListenAndServe   func(addr string, handler http.Handler) error
+	Config           Config
+	Logger           *zap.Logger
+	LoggerMiddleware func(http.Handler) http.Handler
+	GzipMiddleware   func(http.Handler) http.Handler
+	AuthMiddleware   func(http.Handler) http.Handler
+	Signer           *auth.Signer
 }
 
 func PrepareServer() (*Server, error) {
@@ -33,13 +33,13 @@ func PrepareServer() (*Server, error) {
 	signedCookie := middleware.NewSignedCookie(signer, logger)
 
 	server := &Server{
-		ListenAndServe:         http.ListenAndServe,
-		Config:                 config,
-		Logger:                 logger,
-		LoggerMiddleware:       middleware.LoggerMiddleware(logger),
-		GzipMiddleware:         middleware.GzipMiddleware,
-		SignedCookieMiddleware: signedCookie.SignedCookieMiddleware,
-		Signer:                 signer,
+		ListenAndServe:   http.ListenAndServe,
+		Config:           config,
+		Logger:           logger,
+		LoggerMiddleware: middleware.LoggerMiddleware(logger),
+		GzipMiddleware:   middleware.GzipMiddleware,
+		AuthMiddleware:   signedCookie.SignedCookieMiddleware,
+		Signer:           signer,
 	}
 	return server, nil
 }
