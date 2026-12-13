@@ -16,6 +16,7 @@ const validOrder = 4532015112830366
 type mockOrderDB struct {
 	my, new bool
 	err     error
+	orders  []model.UserOrder
 
 	called  bool
 	gotUser string
@@ -27,6 +28,12 @@ func (m *mockOrderDB) AddOrder(ctx context.Context, userID, orderID string) (boo
 	m.gotUser = userID
 	m.gotID = orderID
 	return m.my, m.new, m.err
+}
+
+func (m *mockOrderDB) UserOrders(ctx context.Context, userID string) ([]model.UserOrder, error) {
+	m.called = true
+	m.gotUser = userID
+	return m.orders, m.err
 }
 
 type mockStatusOrder struct {
@@ -183,6 +190,52 @@ func TestOrderService_PostOrder(t *testing.T) {
 			if tt.wantStatusCalled {
 				assert.Equal(t, "4532015112830366", tt.status.gotID)
 			}
+		})
+	}
+}
+
+func TestOrderService_GetOrders(t *testing.T) {
+	acc := 500.0
+	tests := []struct {
+		name       string
+		db         *mockOrderDB
+		wantOrders []model.UserOrder
+		wantErr    string
+	}{
+		{
+			name: "заказы есть",
+			db: &mockOrderDB{orders: []model.UserOrder{
+				{Number: "4532015112830366", Status: "PROCESSED", Accrual: &acc, UploadedAt: "2020-12-10T15:15:45Z"},
+			}},
+			wantOrders: []model.UserOrder{
+				{Number: "4532015112830366", Status: "PROCESSED", Accrual: &acc, UploadedAt: "2020-12-10T15:15:45Z"},
+			},
+		},
+		{
+			name:       "нет заказов — пустой срез",
+			db:         &mockOrderDB{orders: []model.UserOrder{}},
+			wantOrders: []model.UserOrder{},
+		},
+		{
+			name:    "ошибка БД",
+			db:      &mockOrderDB{err: errors.New("db fail")},
+			wantErr: "db fail",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := NewOrderService(tt.db, &mockStatusOrder{})
+
+			orders, err := svc.GetOrders("user-1")
+
+			if tt.wantErr != "" {
+				require.ErrorContains(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantOrders, orders)
+			assert.Equal(t, "user-1", tt.db.gotUser)
 		})
 	}
 }

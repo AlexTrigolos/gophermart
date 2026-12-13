@@ -11,6 +11,7 @@ import (
 
 type DataBaseOrder interface {
 	AddOrder(ctx context.Context, userID, orderID string) (bool, bool, error)
+	UserOrders(ctx context.Context, userID string) ([]model.UserOrder, error)
 }
 
 type StatusOrder interface {
@@ -50,6 +51,9 @@ func (os *OrderService) PostOrder(userID string, orderID int) (bool, bool, error
 	return my, new, nil
 }
 
-func (os *OrderService) GetOrders(userID string) (bool, error) {
-	return true, nil
+func (os *OrderService) GetOrders(userID string) ([]model.UserOrder, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	return os.db.UserOrders(ctx, userID)
 }

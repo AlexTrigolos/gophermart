@@ -5,6 +5,7 @@ import (
 	"database/sql/driver"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/golang-migrate/migrate/v4"
@@ -445,6 +446,74 @@ func TestDB_accrualArg(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.Equal(t, tt.want, accrualArg(tt.accrual))
+		})
+	}
+}
+
+func TestDB_UserOrders(t *testing.T) {
+	userID := "user-id"
+	const query = `SELECT id, status, accrual, uploaded_at FROM orders WHERE user_id = \$1 ORDER BY uploaded_at DESC`
+
+	ptr := func(v float64) *float64 { return &v }
+	uploadedAt := time.Date(2020, 12, 10, 15, 15, 45, 0, time.UTC)
+
+	tests := []struct {
+		name    string
+		rows    *sqlmock.Rows
+		willErr error
+		want    []UserOrder
+		wantErr string
+	}{
+		{
+			name: "заказы с начислением и без",
+			rows: sqlmock.NewRows([]string{"id", "status", "accrual", "uploaded_at"}).
+				AddRow("9278923470", "PROCESSED", "500.00", uploadedAt).
+				AddRow("12345678903", "PROCESSING", nil, uploadedAt),
+			want: []UserOrder{
+				{Number: "9278923470", Status: "PROCESSED", Accrual: ptr(500), UploadedAt: "2020-12-10T15:15:45Z"},
+				{Number: "12345678903", Status: "PROCESSING", Accrual: nil, UploadedAt: "2020-12-10T15:15:45Z"},
+			},
+		},
+		{
+			name: "нет заказов — пустой не-nil срез",
+			rows: sqlmock.NewRows([]string{"id", "status", "accrual", "uploaded_at"}),
+			want: []UserOrder{},
+		},
+		{
+			name:    "ошибка выполнения запроса",
+			willErr: errors.New("connection reset"),
+			wantErr: "connection reset",
+		},
+		{
+			name: "ошибка rows.Err",
+			rows: sqlmock.NewRows([]string{"id", "status", "accrual", "uploaded_at"}).
+				AddRow("9278923470", "PROCESSED", "500.00", uploadedAt).
+				RowError(0, errors.New("iter fail")),
+			wantErr: "iter fail",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			database, mock, err := sqlmock.New()
+			require.NoError(t, err)
+			defer database.Close()
+
+			if tt.willErr != nil {
+				mock.ExpectQuery(query).WithArgs(userID).WillReturnError(tt.willErr)
+			} else {
+				mock.ExpectQuery(query).WithArgs(userID).WillReturnRows(tt.rows)
+			}
+
+			db := &DB{db: database}
+			orders, err := db.UserOrders(t.Context(), userID)
+
+			if tt.wantErr != "" {
+				require.ErrorContains(t, err, tt.wantErr)
+			} else {
+				require.NoError(t, err)
+				assert.Equal(t, tt.want, orders)
+			}
+			require.NoError(t, mock.ExpectationsWereMet())
 		})
 	}
 }
