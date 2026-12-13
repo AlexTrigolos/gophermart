@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"strconv"
+	"strings"
 
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/golang-migrate/migrate/v4/database"
@@ -86,4 +87,90 @@ func (db *DB) UserBalance(ctx context.Context, userID string) (*UserBalance, err
 	}
 
 	return &UserBalance{Balance: bal, Withdrawn: wit}, err
+}
+
+func (db *DB) AddOrder(ctx context.Context, userID, orderID string) (bool, bool, error) {
+	var existingUserID string
+	var isNew bool
+	err := db.db.QueryRowContext(
+		ctx,
+		`INSERT INTO orders (user_id, id) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET user_id = orders.user_id RETURNING user_id, (uploaded_at = now()) AS is_new`,
+		userID,
+		orderID,
+	).Scan(&existingUserID, &isNew)
+
+	return existingUserID == userID, isNew, err
+}
+
+func (db *DB) UpdateStatus(ctx context.Context, orders []OrderStatusUpdate) error {
+	if len(orders) == 0 {
+		return nil
+	}
+
+	tx, err := db.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	// на случай паники/раннего возврата — откат, если коммит не выполнен
+	defer tx.Rollback()
+
+	// Один UPDATE на батч через VALUES: быстрее, чем N отдельных запросов.
+	var sb strings.Builder
+	sb.WriteString(`UPDATE orders AS o SET status = v.status, accrual = v.accrual FROM (VALUES `)
+
+	args := make([]any, 0, len(orders)*3)
+	for i, u := range orders {
+		if i > 0 {
+			sb.WriteString(", ")
+		}
+		base := i * 3
+		// accrual кастим к NUMERIC, т.к. в VALUES он приходит как text
+		sb.WriteString("($")
+		sb.WriteString(strconv.Itoa(base+1))
+		sb.WriteString(", $")
+		sb.WriteString(strconv.Itoa(base+2))
+		sb.WriteString(", $")
+		sb.WriteString(strconv.Itoa(base+3))
+		sb.WriteString("::numeric)")
+
+		args = append(args, u.ID, u.Status, accrualArg(u.Accrual))
+	}
+	sb.WriteString(`) AS v(id, status, accrual) WHERE o.id = v.id`)
+
+	_, err = tx.ExecContext(ctx, sb.String(), args...)
+	if err != nil {
+		return err
+	}
+
+	return tx.Commit()
+}
+
+// accrualArg готовит аргумент для NUMERIC: nil → NULL, иначе строка.
+func accrualArg(accrual *float64) any {
+	if accrual == nil { return nil }
+	return strconv.FormatFloat(*accrual, 'f', 2, 64)
+}
+
+func (db *DB) LoadOrdersStatusUpdate(ctx context.Context) ([]string, error) {
+	rows, err := db.db.QueryContext(ctx, `SELECT id FROM orders WHERE status IN ('NEW', 'PROCESSING')`)
+
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	orders := []string{}
+	for rows.Next() {
+		var order string
+		if err := rows.Scan(&order); err != nil {
+			return nil, err
+		}
+		orders = append(orders, order)
+	}
+
+	err = rows.Err()
+	if err != nil {
+		return nil, err
+	}
+	return orders, nil
 }
