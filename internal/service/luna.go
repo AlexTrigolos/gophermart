@@ -2,22 +2,16 @@ package service
 
 import (
 	"errors"
-	"strconv"
 )
 
-func CheckLuna(str string) (bool, error) {
-	num, err := strconv.Atoi(str)
-	if err != nil {
-		return false, err
-	}
-
+func CheckLuna(num int) (bool, error) {
 	if num < 1 {
 		return false, errors.New("не валидный номер")
 	}
 
 	iter := 0
 	result := 0
-	for range len(str) {
+	for num > 0 {
 		iterNum := num % 10
 		if iter%2 == 1 {
 			iterNum *= 2

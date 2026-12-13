@@ -107,7 +107,7 @@ func TestAuthUser_RegisterUser(t *testing.T) {
 		login    string
 		password string
 		hasher   IHasher
-		db       DataBase
+		db       DataBaseAuth
 		want     *http.Cookie
 		err      string
 	}{
@@ -177,7 +177,7 @@ func TestAuthUser_LoginUser(t *testing.T) {
 		login    string
 		password string
 		hasher   IHasher
-		db       DataBase
+		db       DataBaseAuth
 		want     *http.Cookie
 		err      string
 	}{
