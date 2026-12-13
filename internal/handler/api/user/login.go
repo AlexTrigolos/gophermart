@@ -42,7 +42,9 @@ func (log *Login) LoginHandler(w http.ResponseWriter, r *http.Request) {
 		log.logger.Error("при логине не нашли значение", zap.String("Error", err.Error()), zap.String("Login", user.Login))
 		http.Error(w, http.StatusText(http.StatusUnauthorized), http.StatusUnauthorized)
 		return
-	} else if errors.Is(err, service.ErrNotValidPassword) {
+	}
+	
+	if errors.Is(err, service.ErrNotValidPassword) {
 		log.logger.Error("при логине не валидный пароль", zap.String("Error", err.Error()), zap.String("Password", user.Password))
 		http.Error(w, http.StatusText(http.StatusUnauthorized), http.StatusUnauthorized)
 		return
