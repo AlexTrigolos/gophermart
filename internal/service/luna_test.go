@@ -9,49 +9,39 @@ import (
 func TestCheckLuna(t *testing.T) {
 	tests := []struct {
 		name    string
-		str     string
+		num     int
 		want    bool
 		wantErr bool
 	}{
 		{
 			name: "валидный номер",
-			str:  "4532015112830366",
+			num:  4532015112830366,
 			want: true,
 		},
 		{
 			name: "короткий валидный номер",
-			str:  "75",
+			num:  75,
 			want: true,
 		},
 		{
 			name: "невалидный номер",
-			str:  "1234567812345678",
+			num:  1234567812345678,
 			want: false,
 		},
 		{
 			name:    "отрицательный номер",
-			str:     "-75",
+			num:     -75,
 			wantErr: true,
 		},
 		{
 			name:    "ноль",
-			str:     "0",
-			wantErr: true,
-		},
-		{
-			name:    "не число",
-			str:     "abcd",
-			wantErr: true,
-		},
-		{
-			name:    "пустая строка",
-			str:     "",
+			num:     0,
 			wantErr: true,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, gotErr := CheckLuna(tt.str)
+			got, gotErr := CheckLuna(tt.num)
 			if tt.wantErr {
 				require.Error(t, gotErr)
 			} else {

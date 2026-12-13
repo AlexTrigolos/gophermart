@@ -11,7 +11,7 @@ import (
 	"github.com/AlexTrigolos/gophermart/internal/model"
 )
 
-type DataBase interface {
+type DataBaseAuth interface {
 	Register(ctx context.Context, id, login, hashed_password string) error
 	Login(ctx context.Context, login string) (*model.DBUser, error)
 }
@@ -26,12 +26,12 @@ type IHasher interface {
 }
 
 type AuthUser struct {
-	db     DataBase
+	db     DataBaseAuth
 	signer Signer
 	hasher IHasher
 }
 
-func NewAuthUser(db DataBase, signer Signer) *AuthUser {
+func NewAuthUser(db DataBaseAuth, signer Signer) *AuthUser {
 	return &AuthUser{db: db, signer: signer, hasher: NewHasher()}
 }
 
