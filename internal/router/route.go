@@ -16,14 +16,20 @@ type DataBase interface {
 	Register(ctx context.Context, id, login, hashed_password string) error
 	Login(ctx context.Context, login string) (*model.DBUser, error)
 	UserBalance(ctx context.Context, userID string) (*model.UserBalance, error)
+	AddOrder(ctx context.Context, userID, orderID string) (bool, bool, error)
+}
+
+type StatusOrder interface {
+	AddOrder(orderID string) error
 }
 
 type Router struct {
-	db DataBase
+	db          DataBase
+	statusOrder StatusOrder
 }
 
-func NewRouter(db DataBase) *Router {
-	return &Router{db: db}
+func NewRouter(db DataBase, statusOrder StatusOrder) *Router {
+	return &Router{db: db, statusOrder: statusOrder}
 }
 
 func (gr *Router) GenerateRoutes(server *config.Server) chi.Router {
@@ -35,20 +41,26 @@ func (gr *Router) GenerateRoutes(server *config.Server) chi.Router {
 	register := handler_api_user.NewRegister(authUser, server.Logger)
 	login := handler_api_user.NewLogin(authUser, server.Logger)
 
-	r.Route("/", func(r chi.Router) {
-		r.Get("/", handler.StatusHandler)
-		r.Route("/api/user", func(r chi.Router) {
-			r.Post("/register", register.RegisterHandler)
-			r.Post("/login", login.LoginHandler)
+	r.Group(func(r chi.Router) {
+		r.Route("/", func(r chi.Router) {
+			r.Get("/", handler.StatusHandler)
+			r.Route("/api/user", func(r chi.Router) {
+				r.Post("/register", register.RegisterHandler)
+				r.Post("/login", login.LoginHandler)
+			})
 		})
 	})
 
 	balance := handler_api_user.NewBalance(gr.db, server.Logger)
+	orderService := service.NewOrderService(gr.db, gr.statusOrder)
+	postOrder := handler_api_user.NewPostOrder(orderService, server.Logger)
 
 	r.Group(func(r chi.Router) {
-		r.Use(server.SignedCookieMiddleware)
-		r.Route("/api/user/balance", func(r chi.Router) {
-			r.Get("/", balance.BalanceHandler)
+		r.Use(server.AuthMiddleware)
+		r.Route("/api/user", func(r chi.Router) {
+			r.Get("/balance", balance.BalanceHandler)
+			r.Post("/orders", postOrder.PostOrderHandler)
+			// r.Get("/", handler_api_user.NewOrderHandler(authUser, server.Logger).OrdersHandler)
 		})
 	})
 
