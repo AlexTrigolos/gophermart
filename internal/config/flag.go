@@ -9,18 +9,20 @@ import (
 )
 
 type Config struct {
-	Addr      string `env:"RUN_ADDRESS"`
-	DataBase  string `env:"DATABASE_URI"`
-	SecretKey string `env:"SECRET_KEY"`
+	Addr        string `env:"RUN_ADDRESS"`
+	DataBase    string `env:"DATABASE_URI"`
+	SecretKey   string `env:"SECRET_KEY"`
+	AccrualAddr string `env:"ACCRUAL_SYSTEM_ADDRESS"`
 }
 
 func ParseFlagsAndEnvs() (Config, error) {
 	f := pflag.NewFlagSet("app", pflag.ExitOnError)
 	config := Config{}
 
-	f.StringVarP(&config.Addr, "addr", "a", ":8080", "address and port to run server")
+	f.StringVarP(&config.Addr, "addr", "a", "", "address and port to run server")
 	f.StringVarP(&config.DataBase, "data-base", "d", "", "postgresql connection string")
 	f.StringVarP(&config.SecretKey, "secret-key", "s", "", "secret key for cookies auth")
+	f.StringVarP(&config.AccrualAddr, "accrual-system-address", "r", "", "accrual system address")
 	f.Parse(os.Args[1:])
 
 	err := env.Parse(&config)
@@ -28,12 +30,16 @@ func ParseFlagsAndEnvs() (Config, error) {
 		return config, err
 	}
 
-	if config.SecretKey == "" {
-		return config, errors.New("секретный ключ не указан")
+	configRules := [][2]string{
+		{config.Addr, "адрес и порт не указаны"},
+		{config.DataBase, "нет настроек базы данных"},
+		{config.SecretKey, "секретный ключ не указан"},
+		{config.AccrualAddr, "нет адреса системы расчёта начислений"},
 	}
-
-	if config.DataBase == "" {
-		return config, errors.New("нет настроек базы данных")
+	for _, el := range configRules {
+		if el[0] == "" {
+			return config, errors.New(el[1])
+		}
 	}
 
 	return config, nil
