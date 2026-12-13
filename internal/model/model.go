@@ -5,6 +5,11 @@ import "errors"
 var ErrConflictLogin = errors.New("conflictLogin")
 var ErrNoLoginUser = errors.New("noLoginUser")
 
+var ErrConflictOrder = errors.New("conflictOrder")
+
+var ErrDoneChannelClosed = errors.New("doneChannelClosed")
+var ErrChannelFull = errors.New("channelFull")
+
 type DBUser struct {
 	ID       string
 	Login    string

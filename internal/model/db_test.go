@@ -213,3 +213,307 @@ func TestDB_UserBalance(t *testing.T) {
 		})
 	}
 }
+
+func TestDB_AddOrder(t *testing.T) {
+	database, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer database.Close()
+
+	db := &DB{db: database}
+
+	tests := []struct {
+		name              string
+		userID            string
+		orderID           string
+		willSuccessReturn *sqlmock.Rows
+		willFailReturn    error
+		wantErr           string
+		wantMy            bool
+		wantNew           bool
+	}{
+		{
+			name:              "удачное добавление заказа",
+			userID:            "user_id",
+			orderID:           "order_id",
+			willSuccessReturn: sqlmock.NewRows([]string{"user_id", "isNew"}).AddRow("user_id", true),
+			wantErr:           "",
+			wantMy:            true,
+			wantNew:           true,
+		},
+		{
+			name:              "удачное получение заказа",
+			userID:            "user_id",
+			orderID:           "order_id",
+			willSuccessReturn: sqlmock.NewRows([]string{"user_id", "isNew"}).AddRow("user_id", false),
+			wantErr:           "",
+			wantMy:            true,
+			wantNew:           false,
+		},
+		{
+			name:           "ошибка вставки",
+			userID:         "user_id",
+			orderID:        "order_id",
+			willFailReturn: &pgconn.PgError{Code: pgerrcode.AdminShutdown, Message: "отключка"},
+			wantErr:        ": отключка (SQLSTATE 57P01)",
+			wantMy:         false,
+			wantNew:        false,
+		},
+		{
+			name:              "удачное определение чужлого заказа",
+			userID:            "user_id",
+			orderID:           "order_id",
+			willSuccessReturn: sqlmock.NewRows([]string{"user_id", "isNew"}).AddRow("other_user_id", false),
+			wantErr:           "",
+			wantMy:            false,
+			wantNew:           false,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.wantErr == "" {
+				mock.ExpectQuery(`INSERT INTO orders \(user_id, id\) VALUES \(\$1, \$2\) ON CONFLICT \(id\) DO UPDATE SET user_id = orders.user_id RETURNING user_id, \(uploaded_at = now\(\)\) AS is_new`).
+					WithArgs(tt.userID, tt.orderID).
+					WillReturnRows(tt.willSuccessReturn)
+			} else {
+				mock.ExpectQuery(`INSERT INTO orders \(user_id, id\) VALUES \(\$1, \$2\) ON CONFLICT \(id\) DO UPDATE SET user_id = orders.user_id RETURNING user_id, \(uploaded_at = now\(\)\) AS is_new`).
+					WithArgs(tt.userID, tt.orderID).
+					WillReturnError(tt.willFailReturn)
+			}
+
+			my, new, err := db.AddOrder(t.Context(), tt.userID, tt.orderID)
+			if tt.wantErr == "" {
+				require.NoError(t, err)
+			} else {
+				require.ErrorContains(t, err, tt.wantErr)
+			}
+			assert.Equal(t, tt.wantMy, my)
+			assert.Equal(t, tt.wantNew, new)
+			require.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
+}
+
+func TestDB_UpdateStatus(t *testing.T) {
+	// ожидаемый SQL для одного заказа
+	const (
+		sqlSingle = `UPDATE orders AS o SET status = v.status, accrual = v.accrual FROM (VALUES ($1, $2, $3::numeric)) AS v(id, status, accrual) WHERE o.id = v.id`
+		sqlTwo    = `UPDATE orders AS o SET status = v.status, accrual = v.accrual FROM (VALUES ($1, $2, $3::numeric), ($4, $5, $6::numeric)) AS v(id, status, accrual) WHERE o.id = v.id`
+	)
+
+	ptr := func(v float64) *float64 { return &v }
+
+	tests := []struct {
+		name      string
+		orders    []OrderStatusUpdate
+		setupMock func(mock sqlmock.Sqlmock)
+		wantErr   string
+	}{
+		{
+			name:   "пустой список — нет обращений к БД",
+			orders: nil,
+			setupMock: func(mock sqlmock.Sqlmock) {
+				// никаких Expect* — проверим ExpectationsWereMet ниже
+			},
+		},
+		{
+			name: "один заказ с accrual",
+			orders: []OrderStatusUpdate{
+				{ID: "order1", Status: "PROCESSED", Accrual: ptr(12.345)},
+			},
+			setupMock: func(mock sqlmock.Sqlmock) {
+				mock.ExpectBegin()
+				mock.ExpectExec(sqlSingle).
+					WithArgs("order1", "PROCESSED", "12.35").
+					WillReturnResult(sqlmock.NewResult(0, 1))
+				mock.ExpectCommit()
+			},
+		},
+		{
+			name: "два заказа, accrual = nil",
+			orders: []OrderStatusUpdate{
+				{ID: "order1", Status: "INVALID", Accrual: nil},
+				{ID: "order2", Status: "PROCESSED", Accrual: ptr(500)},
+			},
+			setupMock: func(mock sqlmock.Sqlmock) {
+				mock.ExpectBegin()
+				mock.ExpectExec(sqlTwo).
+					WithArgs("order1", "INVALID", nil, "order2", "PROCESSED", "500.00").
+					WillReturnResult(sqlmock.NewResult(0, 2))
+				mock.ExpectCommit()
+			},
+		},
+		{
+			name: "ошибка BeginTx",
+			orders: []OrderStatusUpdate{
+				{ID: "order1", Status: "PROCESSED", Accrual: ptr(1)},
+			},
+			setupMock: func(mock sqlmock.Sqlmock) {
+				mock.ExpectBegin().WillReturnError(errors.New("begin fail"))
+			},
+			wantErr: "begin fail",
+		},
+		{
+			name: "ошибка Exec (ожидается Rollback)",
+			orders: []OrderStatusUpdate{
+				{ID: "order1", Status: "PROCESSED", Accrual: ptr(1)},
+			},
+			setupMock: func(mock sqlmock.Sqlmock) {
+				mock.ExpectBegin()
+				mock.ExpectExec(sqlSingle).
+					WithArgs("order1", "PROCESSED", "1.00").
+					WillReturnError(errors.New("exec fail"))
+				mock.ExpectRollback()
+			},
+			wantErr: "exec fail",
+		},
+		{
+			name: "ошибка Commit",
+			orders: []OrderStatusUpdate{
+				{ID: "order1", Status: "PROCESSED", Accrual: ptr(1)},
+			},
+			setupMock: func(mock sqlmock.Sqlmock) {
+				mock.ExpectBegin()
+				mock.ExpectExec(sqlSingle).
+					WithArgs("order1", "PROCESSED", "1.00").
+					WillReturnResult(sqlmock.NewResult(0, 1))
+				mock.ExpectCommit().WillReturnError(errors.New("commit fail"))
+			},
+			wantErr: "commit fail",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			database, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherEqual))
+			require.NoError(t, err)
+			defer database.Close()
+
+			db := &DB{db: database}
+			tt.setupMock(mock)
+
+			err = db.UpdateStatus(t.Context(), tt.orders)
+
+			if tt.wantErr != "" {
+				require.ErrorContains(t, err, tt.wantErr)
+			} else {
+				require.NoError(t, err)
+			}
+			require.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
+}
+
+func TestDB_accrualArg(t *testing.T) {
+	ptr := func(f float64) *float64 { return &f }
+
+	tests := []struct {
+		name    string
+		accrual *float64
+		want    any
+	}{
+		{
+			name:    "nil возвращает nil (NULL)",
+			accrual: nil,
+			want:    nil,
+		},
+		{
+			name:    "целое значение",
+			accrual: ptr(10.0),
+			want:    "10.00",
+		},
+		{
+			name:    "округление до двух знаков",
+			accrual: ptr(12.345),
+			want:    "12.35", // FormatFloat округляет
+		},
+		{
+			name:    "значение с копейками",
+			accrual: ptr(99.9),
+			want:    "99.90",
+		},
+		{
+			name:    "ноль",
+			accrual: ptr(0.0),
+			want:    "0.00",
+		},
+		{
+			name:    "отрицательное значение",
+			accrual: ptr(-5.5),
+			want:    "-5.50",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, accrualArg(tt.accrual))
+		})
+	}
+}
+
+func TestDB_LoadOrdersStatusUpdate(t *testing.T) {
+	const query = `SELECT id FROM orders WHERE status IN \('NEW', 'PROCESSING'\)`
+
+	tests := []struct {
+		name       string
+		setupMock  func(mock sqlmock.Sqlmock)
+		wantOrders []string
+		wantErr    string
+	}{
+		{
+			name: "удачное получение нескольких заказов",
+			setupMock: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery(query).
+					WillReturnRows(sqlmock.NewRows([]string{"id"}).
+						AddRow("order1").
+						AddRow("order2"))
+			},
+			wantOrders: []string{"order1", "order2"},
+		},
+		{
+			name: "пустой результат — пустой не-nil срез",
+			setupMock: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery(query).
+					WillReturnRows(sqlmock.NewRows([]string{"id"}))
+			},
+			wantOrders: []string{},
+		},
+		{
+			name: "ошибка выполнения запроса",
+			setupMock: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery(query).
+					WillReturnError(errors.New("connection reset"))
+			},
+			wantErr: "connection reset",
+		},
+		{
+			name: "ошибка rows.Err после итерации",
+			setupMock: func(mock sqlmock.Sqlmock) {
+				rows := sqlmock.NewRows([]string{"id"}).
+					AddRow("order1").
+					RowError(0, errors.New("iter fail"))
+				mock.ExpectQuery(query).WillReturnRows(rows)
+			},
+			wantErr: "iter fail",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			database, mock, err := sqlmock.New()
+			require.NoError(t, err)
+			defer database.Close()
+
+			db := &DB{db: database}
+			tt.setupMock(mock)
+
+			orders, err := db.LoadOrdersStatusUpdate(t.Context())
+
+			if tt.wantErr != "" {
+				require.ErrorContains(t, err, tt.wantErr)
+				assert.Nil(t, orders)
+			} else {
+				require.NoError(t, err)
+				assert.Equal(t, tt.wantOrders, orders)
+			}
+			require.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
+}
