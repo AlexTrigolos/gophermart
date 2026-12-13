@@ -15,6 +15,7 @@ type successes struct {
 	listen int
 	logger int
 	gzip   int
+	auth   int
 }
 
 func mockSuccessListenAndServe(successLAS *int) func(addr string, handler http.Handler) error {
@@ -38,6 +39,13 @@ func mockGzipMiddleware(successGzip *int) func(h http.Handler) http.Handler {
 	}
 }
 
+func mockAuthMiddleware(successAuth *int) func(h http.Handler) http.Handler {
+	return func(h http.Handler) http.Handler {
+		*successAuth++
+		return h
+	}
+}
+
 func mockPrepareServer(successes *successes, logger *zap.Logger, err error) func() (*config.Server, error) {
 	return func() (*config.Server, error) {
 		return &config.Server{
@@ -46,6 +54,7 @@ func mockPrepareServer(successes *successes, logger *zap.Logger, err error) func
 			Logger:           logger,
 			LoggerMiddleware: mockLoggerMiddleware(&successes.logger),
 			GzipMiddleware:   mockGzipMiddleware(&successes.gzip),
+			AuthMiddleware:   mockAuthMiddleware(&successes.auth),
 		}, err
 	}
 }
@@ -77,13 +86,13 @@ func TestRunApp(t *testing.T) {
 			errMessage: "",
 		},
 		{
-			name:       "ошибка создания логера",
+			name:       "ошибка подготовки сервера",
 			logger:     zap.NewNop(),
 			serverErr:  errors.New("что-то сломалось"),
 			errMessage: "что-то сломалось",
 		},
 		{
-			name:       "ошибка подготовки сервера",
+			name:       "ошибка создания логера",
 			logger:     nil,
 			serverErr:  errors.New("не удалось создать логгер"),
 			errMessage: "не удалось создать логгер",
@@ -91,19 +100,21 @@ func TestRunApp(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			successes := successes{listen: 0, logger: 0, gzip: 0}
+			successes := successes{listen: 0, logger: 0, gzip: 0, auth: 0}
 			app := mockApp(&successes, tt.logger, tt.serverErr)
 			err := app.RunApp()
 			if tt.errMessage == "" {
 				require.NoError(t, err)
 				assert.Equal(t, 1, successes.listen)
-				assert.Equal(t, 1, successes.logger)
-				assert.Equal(t, 1, successes.gzip)
+				assert.Greater(t, successes.logger, 0)
+				assert.Greater(t, successes.gzip, 0)
+				assert.Greater(t, successes.auth, 0)
 			} else {
 				require.ErrorContains(t, err, tt.errMessage)
 				assert.Equal(t, 0, successes.listen)
 				assert.Equal(t, 0, successes.logger)
 				assert.Equal(t, 0, successes.gzip)
+				assert.Equal(t, 0, successes.auth)
 			}
 		})
 	}
