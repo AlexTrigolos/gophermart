@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/golang-migrate/migrate/v4/database"
@@ -126,11 +127,11 @@ func (db *DB) UpdateStatus(ctx context.Context, orders []OrderStatusUpdate) erro
 		base := i * 3
 		// accrual кастим к NUMERIC, т.к. в VALUES он приходит как text
 		sb.WriteString("($")
-		sb.WriteString(strconv.Itoa(base+1))
+		sb.WriteString(strconv.Itoa(base + 1))
 		sb.WriteString(", $")
-		sb.WriteString(strconv.Itoa(base+2))
+		sb.WriteString(strconv.Itoa(base + 2))
 		sb.WriteString(", $")
-		sb.WriteString(strconv.Itoa(base+3))
+		sb.WriteString(strconv.Itoa(base + 3))
 		sb.WriteString("::numeric)")
 
 		args = append(args, u.ID, u.Status, accrualArg(u.Accrual))
@@ -147,8 +148,47 @@ func (db *DB) UpdateStatus(ctx context.Context, orders []OrderStatusUpdate) erro
 
 // accrualArg готовит аргумент для NUMERIC: nil → NULL, иначе строка.
 func accrualArg(accrual *float64) any {
-	if accrual == nil { return nil }
+	if accrual == nil {
+		return nil
+	}
 	return strconv.FormatFloat(*accrual, 'f', 2, 64)
+}
+
+func (db *DB) UserOrders(ctx context.Context, userID string) ([]UserOrder, error) {
+	rows, err := db.db.QueryContext(
+		ctx,
+		`SELECT id, status, accrual, uploaded_at FROM orders WHERE user_id = $1 ORDER BY uploaded_at DESC`,
+		userID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	// пустой результат отдаём не-nil срезом, чтобы handler различил «нет заказов» (204)
+	orders := make([]UserOrder, 0)
+	for rows.Next() {
+		var o UserOrder
+		var accrual sql.NullString
+		var uploadedAt time.Time
+		if err := rows.Scan(&o.Number, &o.Status, &accrual, &uploadedAt); err != nil {
+			return nil, err
+		}
+		o.UploadedAt = uploadedAt.Format(time.RFC3339)
+		if accrual.Valid {
+			v, err := strconv.ParseFloat(accrual.String, 64)
+			if err != nil {
+				return nil, err
+			}
+			o.Accrual = &v
+		}
+		orders = append(orders, o)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return orders, nil
 }
 
 func (db *DB) LoadOrdersStatusUpdate(ctx context.Context) ([]string, error) {

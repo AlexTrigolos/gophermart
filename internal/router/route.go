@@ -17,6 +17,7 @@ type DataBase interface {
 	Login(ctx context.Context, login string) (*model.DBUser, error)
 	UserBalance(ctx context.Context, userID string) (*model.UserBalance, error)
 	AddOrder(ctx context.Context, userID, orderID string) (bool, bool, error)
+	UserOrders(ctx context.Context, userID string) ([]model.UserOrder, error)
 }
 
 type StatusOrder interface {
@@ -55,13 +56,14 @@ func (gr *Router) GenerateRoutes(server *config.Server) chi.Router {
 	balance := handler_api_user.NewBalance(balanceService, server.Logger)
 	orderService := service.NewOrderService(gr.db, gr.statusOrder)
 	postOrder := handler_api_user.NewPostOrder(orderService, server.Logger)
+	getOrders := handler_api_user.NewGetOrders(orderService, server.Logger)
 
 	r.Group(func(r chi.Router) {
 		r.Use(server.AuthMiddleware)
 		r.Route("/api/user", func(r chi.Router) {
 			r.Get("/balance", balance.BalanceHandler)
 			r.Post("/orders", postOrder.PostOrderHandler)
-			// r.Get("/", handler_api_user.NewOrderHandler(authUser, server.Logger).OrdersHandler)
+			r.Get("/orders", getOrders.GetOrdersHandler)
 		})
 	})
 
