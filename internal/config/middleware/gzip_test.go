@@ -81,4 +81,31 @@ func TestGzipMiddleware(t *testing.T) {
 
 		require.Equal(t, successBody, string(b))
 	})
+
+	t.Run("200 с Content-Type и пустым телом — валидный пустой gzip", func(t *testing.T) {
+		handler := GzipMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusOK)
+		}))
+		srv := httptest.NewServer(handler)
+		defer srv.Close()
+
+		r := httptest.NewRequest(http.MethodGet, srv.URL, nil)
+		r.RequestURI = ""
+		r.Header.Set("Accept-Encoding", "gzip")
+
+		resp, err := http.DefaultClient.Do(r)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		require.Equal(t, "gzip", resp.Header.Get("Content-Encoding"))
+
+		zr, err := gzip.NewReader(resp.Body)
+		require.NoError(t, err)
+
+		b, err := io.ReadAll(zr)
+		require.NoError(t, err)
+		require.Empty(t, b)
+	})
 }
