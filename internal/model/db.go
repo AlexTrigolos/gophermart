@@ -154,6 +154,52 @@ func accrualArg(accrual *float64) any {
 	return strconv.FormatFloat(*accrual, 'f', 2, 64)
 }
 
+// Withdraw списывает баллы в счёт оплаты заказа. Баланс и факт списания
+// меняются в одной транзакции, иначе счёт может разойтись с withdrawals.
+func (db *DB) Withdraw(ctx context.Context, userID, orderID string, sum float64) error {
+	// NUMERIC в БД передаём строкой — float8 драйвер не приведёт к numeric сам
+	sumArg := accrualArg(&sum)
+
+	tx, err := db.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	// на случай паники/раннего возврата — откат, если коммит не выполнен
+	defer tx.Rollback()
+
+	// условие balance >= $2 делает списание атомарным: параллельные запросы не уведут счёт в минус
+	res, err := tx.ExecContext(
+		ctx,
+		`UPDATE users SET balance = balance - $2::numeric, withdrawn = withdrawn + $2::numeric WHERE id = $1 AND balance >= $2::numeric`,
+		userID,
+		sumArg,
+	)
+	if err != nil {
+		return err
+	}
+
+	updated, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if updated == 0 {
+		return ErrInsufficientFunds
+	}
+
+	_, err = tx.ExecContext(
+		ctx,
+		`INSERT INTO withdrawals (user_id, order_id, sum) VALUES ($1, $2, $3::numeric)`,
+		userID,
+		orderID,
+		sumArg,
+	)
+	if err != nil {
+		return err
+	}
+
+	return tx.Commit()
+}
+
 func (db *DB) UserOrders(ctx context.Context, userID string) ([]UserOrder, error) {
 	rows, err := db.db.QueryContext(
 		ctx,

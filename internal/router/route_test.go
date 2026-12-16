@@ -32,6 +32,9 @@ func (*MockedDB) AddOrder(ctx context.Context, userID, orderID string) (bool, bo
 func (*MockedDB) UserOrders(ctx context.Context, userID string) ([]model.UserOrder, error) {
 	return []model.UserOrder{}, nil
 }
+func (*MockedDB) Withdraw(ctx context.Context, userID, orderID string, sum float64) error {
+	return nil
+}
 
 type MockStatusOrder struct{}
 
@@ -85,13 +88,15 @@ func TestGenerateRoutes(t *testing.T) {
 
 	t.Run("удачно сгенерировали роуты с проверкой авторизации", func(t *testing.T) {
 		// Post("/api/user/balance", handler_api_user.BalanceHandler)
+		// Post("/api/user/balance/withdraw", handler_api_user.WithdrawHandler)
 		// Post("/api/user/orders", handler_api_user.PostOrderHandler)
 		// Get("/api/user/orders", handler_api_user.GetOrdersHandler)
-		requests := [3]struct {
+		requests := [4]struct {
 			method string
 			path   string
 		}{
 			{method: http.MethodGet, path: "/api/user/balance"},
+			{method: http.MethodPost, path: "/api/user/balance/withdraw"},
 			{method: http.MethodPost, path: "/api/user/orders"},
 			{method: http.MethodGet, path: "/api/user/orders"},
 		}

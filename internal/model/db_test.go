@@ -450,6 +450,117 @@ func TestDB_accrualArg(t *testing.T) {
 	}
 }
 
+func TestDB_Withdraw(t *testing.T) {
+	const (
+		updateSQL = `UPDATE users SET balance = balance - $2::numeric, withdrawn = withdrawn + $2::numeric WHERE id = $1 AND balance >= $2::numeric`
+		insertSQL = `INSERT INTO withdrawals (user_id, order_id, sum) VALUES ($1, $2, $3::numeric)`
+	)
+	userID, orderID := "user-id", "2377225624"
+
+	tests := []struct {
+		name      string
+		sum       float64
+		setupMock func(mock sqlmock.Sqlmock)
+		wantErr   string
+	}{
+		{
+			name: "удачное списание",
+			sum:  751,
+			setupMock: func(mock sqlmock.Sqlmock) {
+				mock.ExpectBegin()
+				mock.ExpectExec(updateSQL).
+					WithArgs(userID, "751.00").
+					WillReturnResult(sqlmock.NewResult(0, 1))
+				mock.ExpectExec(insertSQL).
+					WithArgs(userID, orderID, "751.00").
+					WillReturnResult(sqlmock.NewResult(1, 1))
+				mock.ExpectCommit()
+			},
+		},
+		{
+			name: "недостаточно средств — откат",
+			sum:  751,
+			setupMock: func(mock sqlmock.Sqlmock) {
+				mock.ExpectBegin()
+				mock.ExpectExec(updateSQL).
+					WithArgs(userID, "751.00").
+					WillReturnResult(sqlmock.NewResult(0, 0))
+				mock.ExpectRollback()
+			},
+			wantErr: "insufficientFunds",
+		},
+		{
+			name: "ошибка BeginTx",
+			sum:  751,
+			setupMock: func(mock sqlmock.Sqlmock) {
+				mock.ExpectBegin().WillReturnError(errors.New("begin fail"))
+			},
+			wantErr: "begin fail",
+		},
+		{
+			name: "ошибка UPDATE",
+			sum:  751,
+			setupMock: func(mock sqlmock.Sqlmock) {
+				mock.ExpectBegin()
+				mock.ExpectExec(updateSQL).
+					WithArgs(userID, "751.00").
+					WillReturnError(errors.New("update fail"))
+				mock.ExpectRollback()
+			},
+			wantErr: "update fail",
+		},
+		{
+			name: "ошибка INSERT — откат",
+			sum:  751,
+			setupMock: func(mock sqlmock.Sqlmock) {
+				mock.ExpectBegin()
+				mock.ExpectExec(updateSQL).
+					WithArgs(userID, "751.00").
+					WillReturnResult(sqlmock.NewResult(0, 1))
+				mock.ExpectExec(insertSQL).
+					WithArgs(userID, orderID, "751.00").
+					WillReturnError(errors.New("insert fail"))
+				mock.ExpectRollback()
+			},
+			wantErr: "insert fail",
+		},
+		{
+			name: "ошибка Commit",
+			sum:  751,
+			setupMock: func(mock sqlmock.Sqlmock) {
+				mock.ExpectBegin()
+				mock.ExpectExec(updateSQL).
+					WithArgs(userID, "751.00").
+					WillReturnResult(sqlmock.NewResult(0, 1))
+				mock.ExpectExec(insertSQL).
+					WithArgs(userID, orderID, "751.00").
+					WillReturnResult(sqlmock.NewResult(1, 1))
+				mock.ExpectCommit().WillReturnError(errors.New("commit fail"))
+			},
+			wantErr: "commit fail",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			database, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherEqual))
+			require.NoError(t, err)
+			defer database.Close()
+
+			tt.setupMock(mock)
+
+			db := &DB{db: database}
+			err = db.Withdraw(t.Context(), userID, orderID, tt.sum)
+
+			if tt.wantErr != "" {
+				require.ErrorContains(t, err, tt.wantErr)
+			} else {
+				require.NoError(t, err)
+			}
+			require.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
+}
+
 func TestDB_UserOrders(t *testing.T) {
 	userID := "user-id"
 	const query = `SELECT id, status, accrual, uploaded_at FROM orders WHERE user_id = \$1 ORDER BY uploaded_at DESC`

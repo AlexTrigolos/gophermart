@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"strconv"
 	"time"
 
 	"github.com/AlexTrigolos/gophermart/internal/model"
@@ -9,6 +10,7 @@ import (
 
 type DataBaseBalance interface {
 	UserBalance(ctx context.Context, userID string) (*model.UserBalance, error)
+	Withdraw(ctx context.Context, userID, orderID string, sum float64) error
 }
 
 type BalanceService struct {
@@ -24,4 +26,21 @@ func (bs *BalanceService) UserBalance(userID string) (*model.UserBalance, error)
 	defer cancel()
 
 	return bs.db.UserBalance(ctx, userID)
+}
+
+func (bs *BalanceService) Withdraw(userID, orderID string, sum float64) error {
+	order, err := strconv.Atoi(orderID)
+	if err != nil {
+		return ErrNotValidOrderID
+	}
+
+	valid, err := CheckLuna(order)
+	if err != nil || !valid {
+		return ErrNotValidOrderID
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	return bs.db.Withdraw(ctx, userID, orderID, sum)
 }
