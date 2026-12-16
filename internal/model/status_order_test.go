@@ -311,26 +311,26 @@ func TestStatusOrder_persistStatus(t *testing.T) {
 		wantStatus string
 	}{
 		{
-			name: "REGISTERED → NEW",
-			status: client.StatusRegistered,
+			name:       "REGISTERED → NEW",
+			status:     client.StatusRegistered,
 			wantFinish: false,
 			wantStatus: newStatus,
 		},
 		{
-			name: "PROCESSING → PROCESSING",
-			status: client.StatusProcessing,
+			name:       "PROCESSING → PROCESSING",
+			status:     client.StatusProcessing,
 			wantFinish: false,
 			wantStatus: string(client.StatusProcessing),
 		},
 		{
-			name: "PROCESSED → PROCESSED",
-			status: client.StatusProcessed,
+			name:       "PROCESSED → PROCESSED",
+			status:     client.StatusProcessed,
 			wantFinish: true,
 			wantStatus: string(client.StatusProcessed),
 		},
 		{
-			name: "INVALID → INVALID",
-			status: client.StatusInvalid,
+			name:       "INVALID → INVALID",
+			status:     client.StatusInvalid,
 			wantFinish: true,
 			wantStatus: string(client.StatusInvalid),
 		},

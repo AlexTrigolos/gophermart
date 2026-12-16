@@ -37,15 +37,15 @@ func (log *Login) LoginHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		return
 	}
-	
+
 	if errors.Is(err, model.ErrNoLoginUser) {
 		log.logger.Error("при логине не нашли значение", zap.String("Error", err.Error()), zap.String("Login", user.Login))
 		http.Error(w, http.StatusText(http.StatusUnauthorized), http.StatusUnauthorized)
 		return
 	}
-	
+
 	if errors.Is(err, service.ErrNotValidPassword) {
-		log.logger.Error("при логине не валидный пароль", zap.String("Error", err.Error()), zap.String("Password", user.Password))
+		log.logger.Error("при логине не валидный пароль", zap.String("Error", err.Error()), zap.String("Login", user.Login))
 		http.Error(w, http.StatusText(http.StatusUnauthorized), http.StatusUnauthorized)
 		return
 	}

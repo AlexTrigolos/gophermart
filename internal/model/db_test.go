@@ -297,8 +297,8 @@ func TestDB_AddOrder(t *testing.T) {
 func TestDB_UpdateStatus(t *testing.T) {
 	// ожидаемый SQL для одного заказа
 	const (
-		sqlSingle = `UPDATE orders AS o SET status = v.status, accrual = v.accrual FROM (VALUES ($1, $2, $3::numeric)) AS v(id, status, accrual) WHERE o.id = v.id`
-		sqlTwo    = `UPDATE orders AS o SET status = v.status, accrual = v.accrual FROM (VALUES ($1, $2, $3::numeric), ($4, $5, $6::numeric)) AS v(id, status, accrual) WHERE o.id = v.id`
+		sqlSingle = `WITH updated AS (UPDATE orders AS o SET status = v.status, accrual = v.accrual FROM (VALUES ($1, $2, $3::numeric)) AS v(id, status, accrual) WHERE o.id = v.id AND o.status <> 'PROCESSED' RETURNING o.user_id, o.status, o.accrual) UPDATE users AS u SET balance = u.balance + x.accrual FROM (SELECT user_id, SUM(accrual) AS accrual FROM updated WHERE status = 'PROCESSED' AND accrual IS NOT NULL GROUP BY user_id) AS x WHERE u.id = x.user_id`
+		sqlTwo    = `WITH updated AS (UPDATE orders AS o SET status = v.status, accrual = v.accrual FROM (VALUES ($1, $2, $3::numeric), ($4, $5, $6::numeric)) AS v(id, status, accrual) WHERE o.id = v.id AND o.status <> 'PROCESSED' RETURNING o.user_id, o.status, o.accrual) UPDATE users AS u SET balance = u.balance + x.accrual FROM (SELECT user_id, SUM(accrual) AS accrual FROM updated WHERE status = 'PROCESSED' AND accrual IS NOT NULL GROUP BY user_id) AS x WHERE u.id = x.user_id`
 	)
 
 	ptr := func(v float64) *float64 { return &v }
@@ -404,48 +404,48 @@ func TestDB_UpdateStatus(t *testing.T) {
 	}
 }
 
-func TestDB_accrualArg(t *testing.T) {
+func TestDB_numericArg(t *testing.T) {
 	ptr := func(f float64) *float64 { return &f }
 
 	tests := []struct {
-		name    string
-		accrual *float64
-		want    any
+		name string
+		val  *float64
+		want any
 	}{
 		{
-			name:    "nil возвращает nil (NULL)",
-			accrual: nil,
-			want:    nil,
+			name: "nil возвращает nil (NULL)",
+			val:  nil,
+			want: nil,
 		},
 		{
-			name:    "целое значение",
-			accrual: ptr(10.0),
-			want:    "10.00",
+			name: "целое значение",
+			val:  ptr(10.0),
+			want: "10.00",
 		},
 		{
-			name:    "округление до двух знаков",
-			accrual: ptr(12.345),
-			want:    "12.35", // FormatFloat округляет
+			name: "округление до двух знаков",
+			val:  ptr(12.345),
+			want: "12.35", // FormatFloat округляет
 		},
 		{
-			name:    "значение с копейками",
-			accrual: ptr(99.9),
-			want:    "99.90",
+			name: "значение с копейками",
+			val:  ptr(99.9),
+			want: "99.90",
 		},
 		{
-			name:    "ноль",
-			accrual: ptr(0.0),
-			want:    "0.00",
+			name: "ноль",
+			val:  ptr(0.0),
+			want: "0.00",
 		},
 		{
-			name:    "отрицательное значение",
-			accrual: ptr(-5.5),
-			want:    "-5.50",
+			name: "отрицательное значение",
+			val:  ptr(-5.5),
+			want: "-5.50",
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, accrualArg(tt.accrual))
+			assert.Equal(t, tt.want, numericArg(tt.val))
 		})
 	}
 }

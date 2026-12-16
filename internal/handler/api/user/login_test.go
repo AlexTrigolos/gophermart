@@ -29,7 +29,6 @@ func (*MockAuthUserLogin) LoginUser(login, password string) (*http.Cookie, error
 		MaxAge:   auth.CookieMaxAge,
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
-		Secure:   true,
 	}, nil
 }
 
@@ -151,7 +150,7 @@ func TestLogin_LoginHandler(t *testing.T) {
 			cookie := resp.Header().Get("Set-Cookie")
 
 			if tt.want.statusCode == http.StatusOK {
-				assert.Contains(t, cookie, "gophermart_cookie="+lCookieValue+"; Path=/; Max-Age="+strconv.Itoa(auth.CookieMaxAge)+"; HttpOnly; Secure; SameSite=Lax")
+				assert.Contains(t, cookie, "gophermart_cookie="+lCookieValue+"; Path=/; Max-Age="+strconv.Itoa(auth.CookieMaxAge)+"; HttpOnly; SameSite=Lax")
 			} else {
 				assert.Empty(t, cookie)
 			}

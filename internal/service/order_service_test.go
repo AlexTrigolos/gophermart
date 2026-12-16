@@ -11,7 +11,7 @@ import (
 )
 
 // validOrder — валидный по Луну номер (из luna_test.go).
-const validOrder = 4532015112830366
+const validOrder = "4532015112830366"
 
 type mockOrderDB struct {
 	my, new bool
@@ -63,7 +63,7 @@ func TestNewOrderService(t *testing.T) {
 func TestOrderService_PostOrder(t *testing.T) {
 	tests := []struct {
 		name             string
-		orderID          int
+		orderID          string
 		db               *mockOrderDB
 		status           *mockStatusOrder
 		wantMy           bool
@@ -104,7 +104,7 @@ func TestOrderService_PostOrder(t *testing.T) {
 		},
 		{
 			name:             "невалидный номер — БД и статус не трогаем",
-			orderID:          1234567812345678,
+			orderID:          "1234567812345678",
 			db:               &mockOrderDB{},
 			status:           &mockStatusOrder{},
 			wantErr:          "notValidOrderID",
@@ -113,7 +113,7 @@ func TestOrderService_PostOrder(t *testing.T) {
 		},
 		{
 			name:             "отрицательный номер — ошибка валидации",
-			orderID:          -75,
+			orderID:          "-75",
 			db:               &mockOrderDB{},
 			status:           &mockStatusOrder{},
 			wantErr:          "notValidOrderID",
@@ -153,12 +153,12 @@ func TestOrderService_PostOrder(t *testing.T) {
 		{
 			// документируем текущее поведение: ErrChannelFull
 			// не «игнорируется», а всё равно возвращается наружу
-			name:             "ErrDoneChannelClosed возвращается наружу",
+			name:             "ErrChannelFull возвращается наружу",
 			orderID:          validOrder,
 			db:               &mockOrderDB{my: true, new: true},
 			status:           &mockStatusOrder{err: model.ErrChannelFull},
-			wantMy:           false,
-			wantNew:          false,
+			wantMy:           true,
+			wantNew:          true,
 			wantErr:          "channelFull",
 			wantDBCalled:     true,
 			wantStatusCalled: true,

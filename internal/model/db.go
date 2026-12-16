@@ -116,8 +116,10 @@ func (db *DB) UpdateStatus(ctx context.Context, orders []OrderStatusUpdate) erro
 	defer tx.Rollback()
 
 	// Один UPDATE на батч через VALUES: быстрее, чем N отдельных запросов.
+	// CTE возвращает только реально обновлённые заказы, чтобы начислить баллы
+	// ровно один раз — при первом переходе заказа в PROCESSED.
 	var sb strings.Builder
-	sb.WriteString(`UPDATE orders AS o SET status = v.status, accrual = v.accrual FROM (VALUES `)
+	sb.WriteString(`WITH updated AS (UPDATE orders AS o SET status = v.status, accrual = v.accrual FROM (VALUES `)
 
 	args := make([]any, 0, len(orders)*3)
 	for i, u := range orders {
@@ -134,9 +136,10 @@ func (db *DB) UpdateStatus(ctx context.Context, orders []OrderStatusUpdate) erro
 		sb.WriteString(strconv.Itoa(base + 3))
 		sb.WriteString("::numeric)")
 
-		args = append(args, u.ID, u.Status, accrualArg(u.Accrual))
+		args = append(args, u.ID, u.Status, numericArg(u.Accrual))
 	}
-	sb.WriteString(`) AS v(id, status, accrual) WHERE o.id = v.id`)
+	sb.WriteString(`) AS v(id, status, accrual) WHERE o.id = v.id AND o.status <> 'PROCESSED' RETURNING o.user_id, o.status, o.accrual) `)
+	sb.WriteString(`UPDATE users AS u SET balance = u.balance + x.accrual FROM (SELECT user_id, SUM(accrual) AS accrual FROM updated WHERE status = 'PROCESSED' AND accrual IS NOT NULL GROUP BY user_id) AS x WHERE u.id = x.user_id`)
 
 	_, err = tx.ExecContext(ctx, sb.String(), args...)
 	if err != nil {
@@ -146,19 +149,19 @@ func (db *DB) UpdateStatus(ctx context.Context, orders []OrderStatusUpdate) erro
 	return tx.Commit()
 }
 
-// accrualArg готовит аргумент для NUMERIC: nil → NULL, иначе строка.
-func accrualArg(accrual *float64) any {
-	if accrual == nil {
+// numericArg готовит аргумент для NUMERIC: nil → NULL, иначе строка с двумя знаками.
+func numericArg(v *float64) any {
+	if v == nil {
 		return nil
 	}
-	return strconv.FormatFloat(*accrual, 'f', 2, 64)
+	return strconv.FormatFloat(*v, 'f', 2, 64)
 }
 
 // Withdraw списывает баллы в счёт оплаты заказа. Баланс и факт списания
 // меняются в одной транзакции, иначе счёт может разойтись с withdrawals.
 func (db *DB) Withdraw(ctx context.Context, userID, orderID string, sum float64) error {
 	// NUMERIC в БД передаём строкой — float8 драйвер не приведёт к numeric сам
-	sumArg := accrualArg(&sum)
+	sumArg := numericArg(&sum)
 
 	tx, err := db.db.BeginTx(ctx, nil)
 	if err != nil {

@@ -9,33 +9,43 @@ import (
 func TestCheckLuna(t *testing.T) {
 	tests := []struct {
 		name    string
-		num     int
+		num     string
 		want    bool
 		wantErr bool
 	}{
 		{
 			name: "валидный номер",
-			num:  4532015112830366,
+			num:  "4532015112830366",
 			want: true,
 		},
 		{
 			name: "короткий валидный номер",
-			num:  75,
+			num:  "75",
 			want: true,
 		},
 		{
 			name: "невалидный номер",
-			num:  1234567812345678,
+			num:  "1234567812345678",
 			want: false,
 		},
 		{
 			name:    "отрицательный номер",
-			num:     -75,
+			num:     "-75",
 			wantErr: true,
 		},
 		{
 			name:    "ноль",
-			num:     0,
+			num:     "0",
+			wantErr: true,
+		},
+		{
+			name:    "пустой номер",
+			num:     "",
+			wantErr: true,
+		},
+		{
+			name:    "номер с буквами",
+			num:     "4532015112830366a",
 			wantErr: true,
 		},
 	}
