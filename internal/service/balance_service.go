@@ -11,6 +11,7 @@ import (
 type DataBaseBalance interface {
 	UserBalance(ctx context.Context, userID string) (*model.UserBalance, error)
 	Withdraw(ctx context.Context, userID, orderID string, sum float64) error
+	UserWithdrawals(ctx context.Context, userID string) ([]model.UserWithdrawal, error)
 }
 
 type BalanceService struct {
@@ -43,4 +44,11 @@ func (bs *BalanceService) Withdraw(userID, orderID string, sum float64) error {
 	defer cancel()
 
 	return bs.db.Withdraw(ctx, userID, orderID, sum)
+}
+
+func (bs *BalanceService) UserWithdrawals(userID string) ([]model.UserWithdrawal, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	return bs.db.UserWithdrawals(ctx, userID)
 }
