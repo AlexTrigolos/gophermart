@@ -113,7 +113,6 @@ func TestGenerateRoutes(t *testing.T) {
 			MaxAge:   auth.CookieMaxAge,
 			HttpOnly: true,
 			SameSite: http.SameSiteLaxMode,
-			Secure:   true,
 		}
 
 		testStruct := []struct {

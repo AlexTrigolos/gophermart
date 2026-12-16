@@ -67,7 +67,6 @@ func (au *AuthUser) RegisterUser(login, password string) (*http.Cookie, error) {
 		MaxAge:   auth.CookieMaxAge,
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
-		Secure:   true,
 	}
 
 	return cookie, nil
@@ -104,7 +103,6 @@ func (au *AuthUser) LoginUser(login, password string) (*http.Cookie, error) {
 		MaxAge:   auth.CookieMaxAge,
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
-		Secure:   true,
 	}
 
 	return cookie, nil

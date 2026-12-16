@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"strconv"
 	"time"
 
 	"github.com/AlexTrigolos/gophermart/internal/model"
@@ -30,12 +29,7 @@ func (bs *BalanceService) UserBalance(userID string) (*model.UserBalance, error)
 }
 
 func (bs *BalanceService) Withdraw(userID, orderID string, sum float64) error {
-	order, err := strconv.Atoi(orderID)
-	if err != nil {
-		return ErrNotValidOrderID
-	}
-
-	valid, err := CheckLuna(order)
+	valid, err := CheckLuna(orderID)
 	if err != nil || !valid {
 		return ErrNotValidOrderID
 	}

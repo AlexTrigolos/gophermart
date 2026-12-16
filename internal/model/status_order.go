@@ -10,9 +10,9 @@ import (
 	"go.uber.org/zap"
 )
 
-const(
+const (
 	statusOrderWorkers = 5
-	newStatus = "NEW"
+	newStatus          = "NEW"
 )
 
 type UpdateLoadStatusOrder interface {

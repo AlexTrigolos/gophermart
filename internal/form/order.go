@@ -3,19 +3,26 @@ package form
 import (
 	"io"
 	"net/http"
-	"strconv"
+	"strings"
 )
 
-func ValidateOrder(w http.ResponseWriter, rBody io.ReadCloser) (int, *FormError) {
+func ValidateOrder(w http.ResponseWriter, rBody io.ReadCloser) (string, *FormError) {
 	orderID, formErr := ValidateText(w, rBody)
 
 	if formErr != nil {
-		return 0, formErr
+		return "", formErr
 	}
 
-	id, err := strconv.Atoi(orderID)
-	if err != nil {
-		return 0, &FormError{Text: "номер заказа включает не только числа", Code: http.StatusBadRequest}
+	orderID = strings.TrimSpace(orderID)
+	if orderID == "" {
+		return "", &FormError{Text: "номер заказа пустой", Code: http.StatusBadRequest}
 	}
-	return id, nil
+
+	for i := 0; i < len(orderID); i++ {
+		if orderID[i] < '0' || orderID[i] > '9' {
+			return "", &FormError{Text: "номер заказа включает не только числа", Code: http.StatusUnprocessableEntity}
+		}
+	}
+
+	return orderID, nil
 }

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"strconv"
 	"testing"
 
 	"github.com/AlexTrigolos/gophermart/internal/auth"
@@ -26,10 +25,10 @@ type mockPostOrderService struct {
 
 	called  bool
 	gotUser string
-	gotID   int
+	gotID   string
 }
 
-func (m *mockPostOrderService) PostOrder(userID string, orderID int) (bool, bool, error) {
+func (m *mockPostOrderService) PostOrder(userID string, orderID string) (bool, bool, error) {
 	m.called = true
 	m.gotUser = userID
 	m.gotID = orderID
@@ -108,7 +107,7 @@ func TestPostOrder_PostOrderHandler(t *testing.T) {
 			body:        "abc",
 			userID:      "user-1",
 			svc:         &mockPostOrderService{my: true, new: true},
-			want:        want{statusCode: http.StatusBadRequest, contentType: "text/plain; charset=utf-8", response: "номер заказа включает не только числа\n"},
+			want:        want{statusCode: http.StatusUnprocessableEntity, contentType: "text/plain; charset=utf-8", response: "номер заказа включает не только числа\n"},
 			wantService: false,
 		},
 		{
@@ -171,9 +170,7 @@ func TestPostOrder_PostOrderHandler(t *testing.T) {
 			assert.Equal(t, tt.wantService, tt.svc.called)
 			if tt.wantService {
 				assert.Equal(t, "user-1", tt.svc.gotUser)
-				expected, err := strconv.Atoi(tt.body)
-				require.NoError(t, err)
-				assert.Equal(t, expected, tt.svc.gotID)
+				assert.Equal(t, tt.body, tt.svc.gotID)
 			}
 		})
 	}

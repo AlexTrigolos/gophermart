@@ -12,7 +12,7 @@ import (
 )
 
 type PostOrderService interface {
-	PostOrder(userID string, orderID int) (bool, bool, error)
+	PostOrder(userID string, orderID string) (bool, bool, error)
 }
 
 type PostOrder struct {
@@ -42,13 +42,13 @@ func (po *PostOrder) PostOrderHandler(w http.ResponseWriter, r *http.Request) {
 	my, new, err := po.orderService.PostOrder(userID, orderID)
 
 	if errors.Is(err, service.ErrNotValidOrderID) {
-		po.logger.Error("номер заказа не валидный", zap.String("Error", err.Error()), zap.Int("orderID", orderID))
+		po.logger.Error("номер заказа не валидный", zap.String("Error", err.Error()), zap.String("orderID", orderID))
 		http.Error(w, http.StatusText(http.StatusUnprocessableEntity), http.StatusUnprocessableEntity)
 		return
 	}
 
 	if errors.Is(err, model.ErrChannelFull) {
-		po.logger.Error("канал переполнен", zap.String("Error", err.Error()), zap.Int("orderID", orderID))
+		po.logger.Error("канал переполнен", zap.String("Error", err.Error()), zap.String("orderID", orderID))
 		http.Error(w, "Мы сохранили заказ, но не смогли добавить на обновление статуса. Повторите попытку позже.", http.StatusTeapot)
 		return
 	}
@@ -60,7 +60,7 @@ func (po *PostOrder) PostOrderHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !my {
-		po.logger.Error("заказ чужой", zap.Int("orderID", orderID))
+		po.logger.Error("заказ чужой", zap.String("orderID", orderID))
 		http.Error(w, http.StatusText(http.StatusConflict), http.StatusConflict)
 		return
 	}
