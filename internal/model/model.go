@@ -7,6 +7,8 @@ var ErrNoLoginUser = errors.New("noLoginUser")
 
 var ErrConflictOrder = errors.New("conflictOrder")
 
+var ErrInsufficientFunds = errors.New("insufficientFunds")
+
 var ErrDoneChannelClosed = errors.New("doneChannelClosed")
 var ErrChannelFull = errors.New("channelFull")
 
@@ -19,6 +21,11 @@ type DBUser struct {
 type RequestUser struct {
 	Login    string `json:"login"`
 	Password string `json:"password"`
+}
+
+type RequestWithdraw struct {
+	Order string  `json:"order"`
+	Sum   float64 `json:"sum"`
 }
 
 type UserBalance struct {
