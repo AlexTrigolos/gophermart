@@ -629,6 +629,73 @@ func TestDB_UserOrders(t *testing.T) {
 	}
 }
 
+func TestDB_UserWithdrawals(t *testing.T) {
+	userID := "user-id"
+	const query = `SELECT order_id, sum, processed_at FROM withdrawals WHERE user_id = \$1 ORDER BY processed_at DESC`
+
+	processedAt := time.Date(2020, 12, 9, 16, 9, 57, 0, time.UTC)
+
+	tests := []struct {
+		name    string
+		rows    *sqlmock.Rows
+		willErr error
+		want    []UserWithdrawal
+		wantErr string
+	}{
+		{
+			name: "списания есть",
+			rows: sqlmock.NewRows([]string{"order_id", "sum", "processed_at"}).
+				AddRow("2377225624", "500.00", processedAt).
+				AddRow("4532015112830366", "751.50", processedAt),
+			want: []UserWithdrawal{
+				{Order: "2377225624", Sum: 500, ProcessedAt: "2020-12-09T16:09:57Z"},
+				{Order: "4532015112830366", Sum: 751.5, ProcessedAt: "2020-12-09T16:09:57Z"},
+			},
+		},
+		{
+			name: "списаний нет — пустой не-nil срез",
+			rows: sqlmock.NewRows([]string{"order_id", "sum", "processed_at"}),
+			want: []UserWithdrawal{},
+		},
+		{
+			name:    "ошибка выполнения запроса",
+			willErr: errors.New("connection reset"),
+			wantErr: "connection reset",
+		},
+		{
+			name: "ошибка rows.Err",
+			rows: sqlmock.NewRows([]string{"order_id", "sum", "processed_at"}).
+				AddRow("2377225624", "500.00", processedAt).
+				RowError(0, errors.New("iter fail")),
+			wantErr: "iter fail",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			database, mock, err := sqlmock.New()
+			require.NoError(t, err)
+			defer database.Close()
+
+			if tt.willErr != nil {
+				mock.ExpectQuery(query).WithArgs(userID).WillReturnError(tt.willErr)
+			} else {
+				mock.ExpectQuery(query).WithArgs(userID).WillReturnRows(tt.rows)
+			}
+
+			db := &DB{db: database}
+			withdrawals, err := db.UserWithdrawals(t.Context(), userID)
+
+			if tt.wantErr != "" {
+				require.ErrorContains(t, err, tt.wantErr)
+			} else {
+				require.NoError(t, err)
+				assert.Equal(t, tt.want, withdrawals)
+			}
+			require.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
+}
+
 func TestDB_LoadOrdersStatusUpdate(t *testing.T) {
 	const query = `SELECT id FROM orders WHERE status IN \('NEW', 'PROCESSING'\)`
 

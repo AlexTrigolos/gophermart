@@ -16,6 +16,9 @@ type mockBalanceDB struct {
 
 	withdrawErr error
 
+	withdrawals   []model.UserWithdrawal
+	withdrawalsEr error
+
 	called  bool
 	gotUser string
 	gotID   string
@@ -36,6 +39,12 @@ func (m *mockBalanceDB) Withdraw(ctx context.Context, userID, orderID string, su
 	return m.withdrawErr
 }
 
+func (m *mockBalanceDB) UserWithdrawals(ctx context.Context, userID string) ([]model.UserWithdrawal, error) {
+	m.called = true
+	m.gotUser = userID
+	return m.withdrawals, m.withdrawalsEr
+}
+
 func TestNewBalanceService(t *testing.T) {
 	db := &mockBalanceDB{}
 
@@ -47,11 +56,11 @@ func TestNewBalanceService(t *testing.T) {
 
 func TestBalanceService_UserBalance(t *testing.T) {
 	tests := []struct {
-		name      string
-		db        *mockBalanceDB
-		want      *model.UserBalance
-		wantErr   string
-		wantCall  bool
+		name     string
+		db       *mockBalanceDB
+		want     *model.UserBalance
+		wantErr  string
+		wantCall bool
 	}{
 		{
 			name:     "удачное получение",
@@ -152,6 +161,51 @@ func TestBalanceService_Withdraw(t *testing.T) {
 				assert.Equal(t, tt.orderID, tt.db.gotID)
 				assert.Equal(t, tt.sum, tt.db.gotSum)
 			}
+		})
+	}
+}
+
+func TestBalanceService_UserWithdrawals(t *testing.T) {
+	tests := []struct {
+		name string
+		db   *mockBalanceDB
+		want []model.UserWithdrawal
+		err  string
+	}{
+		{
+			name: "списания есть",
+			db: &mockBalanceDB{withdrawals: []model.UserWithdrawal{
+				{Order: "2377225624", Sum: 751, ProcessedAt: "2020-12-09T16:09:57Z"},
+			}},
+			want: []model.UserWithdrawal{
+				{Order: "2377225624", Sum: 751, ProcessedAt: "2020-12-09T16:09:57Z"},
+			},
+		},
+		{
+			name: "списаний нет — пустой срез",
+			db:   &mockBalanceDB{withdrawals: []model.UserWithdrawal{}},
+			want: []model.UserWithdrawal{},
+		},
+		{
+			name: "ошибка БД",
+			db:   &mockBalanceDB{withdrawalsEr: errors.New("db fail")},
+			err:  "db fail",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := NewBalanceService(tt.db)
+
+			got, err := svc.UserWithdrawals("user-1")
+
+			if tt.err != "" {
+				require.ErrorContains(t, err, tt.err)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+			assert.Equal(t, "user-1", tt.db.gotUser)
 		})
 	}
 }

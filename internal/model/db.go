@@ -237,6 +237,43 @@ func (db *DB) UserOrders(ctx context.Context, userID string) ([]UserOrder, error
 	return orders, nil
 }
 
+func (db *DB) UserWithdrawals(ctx context.Context, userID string) ([]UserWithdrawal, error) {
+	rows, err := db.db.QueryContext(
+		ctx,
+		`SELECT order_id, sum, processed_at FROM withdrawals WHERE user_id = $1 ORDER BY processed_at DESC`,
+		userID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	// пустой результат отдаём не-nil срезом, чтобы handler различил «нет списаний» (204)
+	withdrawals := make([]UserWithdrawal, 0)
+	for rows.Next() {
+		var w UserWithdrawal
+		var sum string
+		var processedAt time.Time
+		if err := rows.Scan(&w.Order, &sum, &processedAt); err != nil {
+			return nil, err
+		}
+		w.ProcessedAt = processedAt.Format(time.RFC3339)
+
+		v, err := strconv.ParseFloat(sum, 64)
+		if err != nil {
+			return nil, err
+		}
+		w.Sum = v
+
+		withdrawals = append(withdrawals, w)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return withdrawals, nil
+}
+
 func (db *DB) LoadOrdersStatusUpdate(ctx context.Context) ([]string, error) {
 	rows, err := db.db.QueryContext(ctx, `SELECT id FROM orders WHERE status IN ('NEW', 'PROCESSING')`)
 
