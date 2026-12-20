@@ -84,6 +84,7 @@ func TestGenerateRoutes(t *testing.T) {
 			resp, err := req.Execute(request[0], srv.URL+request[1])
 			require.NoError(t, err)
 
+			assert.NotEqual(t, http.StatusUnauthorized, resp.StatusCode(), "http не авторизован")
 			assert.NotEqual(t, http.StatusNotFound, resp.StatusCode(), "http страница не найдена")
 			assert.NotEqual(t, http.StatusInternalServerError, resp.StatusCode(), "ошибка выполнения")
 		}

@@ -44,16 +44,6 @@ func (gr *Router) GenerateRoutes(server *config.Server) chi.Router {
 	register := handlerapiuser.NewRegister(authUser, server.Logger)
 	login := handlerapiuser.NewLogin(authUser, server.Logger)
 
-	r.Group(func(r chi.Router) {
-		r.Route("/", func(r chi.Router) {
-			r.Get("/", handler.StatusHandler)
-			r.Route("/api/user", func(r chi.Router) {
-				r.Post("/register", register.RegisterHandler)
-				r.Post("/login", login.LoginHandler)
-			})
-		})
-	})
-
 	balanceService := service.NewBalanceService(gr.db)
 	balance := handlerapiuser.NewBalance(balanceService, server.Logger)
 	withdraw := handlerapiuser.NewWithdraw(balanceService, server.Logger)
@@ -62,14 +52,23 @@ func (gr *Router) GenerateRoutes(server *config.Server) chi.Router {
 	postOrder := handlerapiuser.NewPostOrder(orderService, server.Logger)
 	getOrders := handlerapiuser.NewGetOrders(orderService, server.Logger)
 
-	r.Group(func(r chi.Router) {
-		r.Use(server.AuthMiddleware)
+	r.Route("/", func(r chi.Router) {
+		r.Get("/", handler.StatusHandler)
+
 		r.Route("/api/user", func(r chi.Router) {
-			r.Get("/balance", balance.BalanceHandler)
-			r.Post("/balance/withdraw", withdraw.WithdrawHandler)
-			r.Get("/withdrawals", getWithdrawals.GetWithdrawalsHandler)
-			r.Post("/orders", postOrder.PostOrderHandler)
-			r.Get("/orders", getOrders.GetOrdersHandler)
+			r.Group(func(r chi.Router) {
+				r.Post("/register", register.RegisterHandler)
+				r.Post("/login", login.LoginHandler)
+			})
+
+			r.Group(func(r chi.Router) {
+				r.Use(server.AuthMiddleware)
+				r.Get("/balance", balance.BalanceHandler)
+				r.Post("/balance/withdraw", withdraw.WithdrawHandler)
+				r.Get("/withdrawals", getWithdrawals.GetWithdrawalsHandler)
+				r.Post("/orders", postOrder.PostOrderHandler)
+				r.Get("/orders", getOrders.GetOrdersHandler)
+			})
 		})
 	})
 
