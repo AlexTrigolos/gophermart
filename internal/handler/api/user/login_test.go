@@ -9,6 +9,7 @@ import (
 
 	"github.com/AlexTrigolos/gophermart/internal/auth"
 	"github.com/AlexTrigolos/gophermart/internal/model"
+	serializer_api_user "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
 	"github.com/AlexTrigolos/gophermart/internal/service"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-resty/resty/v2"
@@ -55,10 +56,10 @@ func TestNewLogin(t *testing.T) {
 	t.Run("создать новый Login", func(t *testing.T) {
 		newLogin := NewLogin(&MockAuthUserLogin{}, logger)
 
-		expectedLogin := &Login{authUser: &MockAuthUserLogin{}, logger: logger}
-		require.IsType(t, expectedLogin, newLogin)
-		assert.Equal(t, expectedLogin.authUser, newLogin.authUser)
-		assert.Equal(t, expectedLogin.logger, newLogin.logger)
+		require.IsType(t, &Login{}, newLogin)
+		assert.NotNil(t, newLogin.authUser)
+		assert.NotNil(t, newLogin.serializer)
+		assert.Equal(t, logger, newLogin.logger)
 	})
 }
 
@@ -129,7 +130,7 @@ func TestLogin_LoginHandler(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			login := Login{authUser: tt.authUser, logger: zap.NewNop()}
+			login := Login{authUser: tt.authUser, serializer: serializer_api_user.NewLoginSerializer(zap.NewNop()), logger: zap.NewNop()}
 			handler.Post("/api/user/login", login.LoginHandler)
 			srv := httptest.NewServer(handler)
 			defer srv.Close()

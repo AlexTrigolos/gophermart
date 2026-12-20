@@ -1,12 +1,10 @@
 package handler_api_user
 
 import (
-	"errors"
 	"net/http"
 
 	"github.com/AlexTrigolos/gophermart/internal/form"
-	"github.com/AlexTrigolos/gophermart/internal/model"
-	"github.com/AlexTrigolos/gophermart/internal/service"
+	serializer_api_user "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
 	"go.uber.org/zap"
 )
 
@@ -14,13 +12,18 @@ type AuthUserLogin interface {
 	LoginUser(login, password string) (*http.Cookie, error)
 }
 
+type LoginSerializer interface {
+	Serialize(w http.ResponseWriter, cookie *http.Cookie, err error)
+}
+
 type Login struct {
-	authUser AuthUserLogin
-	logger   *zap.Logger
+	authUser   AuthUserLogin
+	serializer LoginSerializer
+	logger     *zap.Logger
 }
 
 func NewLogin(authUser AuthUserLogin, logger *zap.Logger) *Login {
-	return &Login{authUser: authUser, logger: logger}
+	return &Login{authUser: authUser, serializer: serializer_api_user.NewLoginSerializer(logger), logger: logger}
 }
 
 func (log *Login) LoginHandler(w http.ResponseWriter, r *http.Request) {
@@ -32,25 +35,6 @@ func (log *Login) LoginHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	cookie, err := log.authUser.LoginUser(user.Login, user.Password)
-	if err != nil && !errors.Is(err, model.ErrNoLoginUser) && !errors.Is(err, service.ErrNotValidPassword) {
-		log.logger.Error("логин не удался", zap.String("Error", err.Error()))
-		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
-		return
-	}
 
-	if errors.Is(err, model.ErrNoLoginUser) {
-		log.logger.Error("при логине не нашли значение", zap.String("Error", err.Error()), zap.String("Login", user.Login))
-		http.Error(w, http.StatusText(http.StatusUnauthorized), http.StatusUnauthorized)
-		return
-	}
-
-	if errors.Is(err, service.ErrNotValidPassword) {
-		log.logger.Error("при логине не валидный пароль", zap.String("Error", err.Error()), zap.String("Login", user.Login))
-		http.Error(w, http.StatusText(http.StatusUnauthorized), http.StatusUnauthorized)
-		return
-	}
-
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	http.SetCookie(w, cookie)
-	w.WriteHeader(http.StatusOK)
+	log.serializer.Serialize(w, cookie, err)
 }
