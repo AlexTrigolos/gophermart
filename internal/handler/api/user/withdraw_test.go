@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/AlexTrigolos/gophermart/internal/model"
+	serializer_api_user "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
 	"github.com/AlexTrigolos/gophermart/internal/service"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-resty/resty/v2"
@@ -40,6 +41,7 @@ func TestNewWithdraw(t *testing.T) {
 
 	require.NotNil(t, wd)
 	assert.Equal(t, svc, wd.withdraw)
+	assert.NotNil(t, wd.serializer)
 	assert.Equal(t, logger, wd.logger)
 }
 
@@ -114,7 +116,7 @@ func TestWithdraw_WithdrawHandler(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			wd := Withdraw{withdraw: tt.svc, logger: zap.NewNop()}
+			wd := Withdraw{withdraw: tt.svc, serializer: serializer_api_user.NewWithdrawSerializer(zap.NewNop()), logger: zap.NewNop()}
 
 			router := chi.NewRouter()
 			if tt.userID != "" {

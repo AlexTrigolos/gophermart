@@ -9,6 +9,7 @@ import (
 
 	"github.com/AlexTrigolos/gophermart/internal/auth"
 	"github.com/AlexTrigolos/gophermart/internal/model"
+	serializer_api_user "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-resty/resty/v2"
 	"github.com/stretchr/testify/assert"
@@ -39,10 +40,10 @@ func TestNewBalance(t *testing.T) {
 	t.Run("создать новый Balance", func(t *testing.T) {
 		mock := &MockBalanceOK{}
 		b := NewBalance(mock, logger)
-		expected := &Balance{balance: mock, logger: logger}
-		require.IsType(t, expected, b)
-		assert.Equal(t, expected.balance, b.balance)
-		assert.Equal(t, expected.logger, b.logger)
+		require.IsType(t, &Balance{}, b)
+		assert.Equal(t, mock, b.balance)
+		assert.NotNil(t, b.serializer)
+		assert.Equal(t, logger, b.logger)
 	})
 }
 
@@ -94,7 +95,7 @@ func TestBalance_BalanceHandler(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			b := Balance{balance: tt.balance, logger: logger}
+			b := Balance{balance: tt.balance, serializer: serializer_api_user.NewBalanceSerializer(logger), logger: logger}
 
 			handler.Get("/api/user/balance", func(w http.ResponseWriter, r *http.Request) {
 				if tt.userID != "" {

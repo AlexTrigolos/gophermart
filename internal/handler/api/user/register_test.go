@@ -9,6 +9,7 @@ import (
 
 	"github.com/AlexTrigolos/gophermart/internal/auth"
 	"github.com/AlexTrigolos/gophermart/internal/model"
+	serializer_api_user "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-resty/resty/v2"
 	"github.com/stretchr/testify/assert"
@@ -48,10 +49,10 @@ func TestNewRegister(t *testing.T) {
 	t.Run("создать новый Register", func(t *testing.T) {
 		newRegister := NewRegister(&MockAuthUserRegister{}, logger)
 
-		expectedRegister := &Register{authUser: &MockAuthUserRegister{}, logger: logger}
-		require.IsType(t, expectedRegister, newRegister)
-		assert.Equal(t, expectedRegister.authUser, newRegister.authUser)
-		assert.Equal(t, expectedRegister.logger, newRegister.logger)
+		require.IsType(t, &Register{}, newRegister)
+		assert.NotNil(t, newRegister.authUser)
+		assert.NotNil(t, newRegister.serializer)
+		assert.Equal(t, logger, newRegister.logger)
 	})
 }
 
@@ -112,7 +113,7 @@ func TestRegister_RegisterHandler(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			register := Register{authUser: tt.authUser, logger: zap.NewNop()}
+			register := Register{authUser: tt.authUser, serializer: serializer_api_user.NewRegisterSerializer(zap.NewNop()), logger: zap.NewNop()}
 			handler.Post("/api/user/register", register.RegisterHandler)
 			srv := httptest.NewServer(handler)
 			defer srv.Close()
