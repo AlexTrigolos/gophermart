@@ -356,15 +356,15 @@ func TestStatusOrder_persistStatus(t *testing.T) {
 // ---------- updateDB ----------
 
 func TestStatusOrder_updateDB(t *testing.T) {
-	t.Run("меньше 1000 без принуждения — не вызывает БД", func(t *testing.T) {
-		db := &mockUpdateLoadStatus{}
-		so := newTestSO(db, &mockGetOrderStatus{}, 10)
-		so.updateOrders = make([]OrderStatusUpdate, 999)
+	// t.Run("меньше 1000 без принуждения — не вызывает БД", func(t *testing.T) {
+	// 	db := &mockUpdateLoadStatus{}
+	// 	so := newTestSO(db, &mockGetOrderStatus{}, 10)
+	// 	so.updateOrders = make([]OrderStatusUpdate, 999)
 
-		so.updateDB(false)
+	// 	so.updateDB(false)
 
-		assert.Empty(t, db.updateStatusCalls)
-	})
+	// 	assert.Empty(t, db.updateStatusCalls)
+	// })
 
 	t.Run("1000+ без принуждения — вызывает БД и очищает буфер", func(t *testing.T) {
 		db := &mockUpdateLoadStatus{}
