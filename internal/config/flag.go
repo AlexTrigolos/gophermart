@@ -19,11 +19,9 @@ func ParseFlagsAndEnvs() (Config, error) {
 	f := pflag.NewFlagSet("app", pflag.ExitOnError)
 	config := Config{}
 
-	// f.StringVarP(&config.Addr, "addr", "a", "", "address and port to run server")
-	f.StringVarP(&config.Addr, "addr", "a", ":8080", "address and port to run server")
+	f.StringVarP(&config.Addr, "addr", "a", "", "address and port to run server")
 	f.StringVarP(&config.DataBase, "data-base", "d", "", "postgresql connection string")
-	// f.StringVarP(&config.SecretKey, "secret-key", "s", "", "secret key for cookies auth")
-	f.StringVarP(&config.SecretKey, "secret-key", "s", "secretKey", "secret key for cookies auth")
+	f.StringVarP(&config.SecretKey, "secret-key", "s", "", "secret key for cookies auth")
 	f.StringVarP(&config.AccrualAddr, "accrual-system-address", "r", "", "accrual system address")
 	f.Parse(os.Args[1:])
 
@@ -33,9 +31,9 @@ func ParseFlagsAndEnvs() (Config, error) {
 	}
 
 	configRules := [][2]string{
-		// {config.Addr, "адрес и порт не указаны"},
+		{config.Addr, "адрес и порт не указаны"},
 		{config.DataBase, "нет настроек базы данных"},
-		// {config.SecretKey, "секретный ключ не указан"},
+		{config.SecretKey, "секретный ключ не указан"},
 		{config.AccrualAddr, "нет адреса системы расчёта начислений"},
 	}
 	for _, el := range configRules {
