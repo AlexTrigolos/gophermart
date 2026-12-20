@@ -1,11 +1,11 @@
-package handler_api_user
+package handlerapiuser
 
 import (
 	"net/http"
 
 	"github.com/AlexTrigolos/gophermart/internal/auth"
 	"github.com/AlexTrigolos/gophermart/internal/model"
-	serializer_api_user "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
+	serializerapiuser "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
 	"go.uber.org/zap"
 )
 
@@ -24,7 +24,7 @@ type Balance struct {
 }
 
 func NewBalance(balance BalanceInfo, logger *zap.Logger) *Balance {
-	return &Balance{balance: balance, serializer: serializer_api_user.NewBalanceSerializer(logger), logger: logger}
+	return &Balance{balance: balance, serializer: serializerapiuser.NewBalanceSerializer(logger), logger: logger}
 }
 
 func (b *Balance) BalanceHandler(w http.ResponseWriter, r *http.Request) {

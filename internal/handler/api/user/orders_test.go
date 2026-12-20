@@ -1,4 +1,4 @@
-package handler_api_user
+package handlerapiuser
 
 import (
 	"errors"
@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/AlexTrigolos/gophermart/internal/model"
-	serializer_api_user "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
+	serializerapiuser "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-resty/resty/v2"
 	"github.com/stretchr/testify/assert"
@@ -95,7 +95,7 @@ func TestOrders_OrdersHandler(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			o := GetOrders{orders: tt.svc, serializer: serializer_api_user.NewOrdersSerializer(zap.NewNop()), logger: zap.NewNop()}
+			o := GetOrders{orders: tt.svc, serializer: serializerapiuser.NewOrdersSerializer(zap.NewNop()), logger: zap.NewNop()}
 
 			router := chi.NewRouter()
 			if tt.userID != "" {

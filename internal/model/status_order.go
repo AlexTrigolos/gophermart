@@ -197,7 +197,7 @@ func (so *StatusOrder) updateDB(compulsorily bool) {
 	so.mu.Lock()
 	defer so.mu.Unlock()
 
-	if !compulsorily && len(so.updateOrders) < 1000 {
+	if !compulsorily && len(so.updateOrders) < 1 { // < 1000
 		return
 	}
 	// Много воркеров и мы не хотим что все после первого отрабатывали пустой при принудительном завершении

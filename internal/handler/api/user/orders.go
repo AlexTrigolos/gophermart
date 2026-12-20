@@ -1,11 +1,11 @@
-package handler_api_user
+package handlerapiuser
 
 import (
 	"net/http"
 
 	"github.com/AlexTrigolos/gophermart/internal/auth"
 	"github.com/AlexTrigolos/gophermart/internal/model"
-	serializer_api_user "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
+	serializerapiuser "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
 	"go.uber.org/zap"
 )
 
@@ -24,7 +24,7 @@ type GetOrders struct {
 }
 
 func NewGetOrders(orders OrdersInfo, logger *zap.Logger) *GetOrders {
-	return &GetOrders{orders: orders, serializer: serializer_api_user.NewOrdersSerializer(logger), logger: logger}
+	return &GetOrders{orders: orders, serializer: serializerapiuser.NewOrdersSerializer(logger), logger: logger}
 }
 
 func (o *GetOrders) GetOrdersHandler(w http.ResponseWriter, r *http.Request) {

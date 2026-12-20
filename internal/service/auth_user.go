@@ -12,7 +12,7 @@ import (
 )
 
 type DataBaseAuth interface {
-	Register(ctx context.Context, id, login, hashed_password string) error
+	Register(ctx context.Context, id, login, hashedPassword string) error
 	Login(ctx context.Context, login string) (*model.DBUser, error)
 }
 

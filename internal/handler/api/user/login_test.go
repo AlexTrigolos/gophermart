@@ -1,4 +1,4 @@
-package handler_api_user
+package handlerapiuser
 
 import (
 	"errors"
@@ -9,7 +9,7 @@ import (
 
 	"github.com/AlexTrigolos/gophermart/internal/auth"
 	"github.com/AlexTrigolos/gophermart/internal/model"
-	serializer_api_user "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
+	serializerapiuser "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
 	"github.com/AlexTrigolos/gophermart/internal/service"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-resty/resty/v2"
@@ -130,7 +130,7 @@ func TestLogin_LoginHandler(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			login := Login{authUser: tt.authUser, serializer: serializer_api_user.NewLoginSerializer(zap.NewNop()), logger: zap.NewNop()}
+			login := Login{authUser: tt.authUser, serializer: serializerapiuser.NewLoginSerializer(zap.NewNop()), logger: zap.NewNop()}
 			handler.Post("/api/user/login", login.LoginHandler)
 			srv := httptest.NewServer(handler)
 			defer srv.Close()

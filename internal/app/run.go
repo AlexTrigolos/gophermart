@@ -62,6 +62,10 @@ func (a App) RunApp() error {
 
 	db, dbDrv, m, err := model.NewDB(database, &migrateDB.MigrationService{})
 
+	if err != nil {
+		return logAndReturnError(logger, err)
+	}
+
 	defer func() {
 		if dbDrv != nil {
 			(*dbDrv).Close()

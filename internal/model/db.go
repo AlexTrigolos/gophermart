@@ -27,13 +27,13 @@ func NewDB(database *sql.DB, migration MigrationService) (*DB, *database.Driver,
 	return &DB{db: database}, dbDrv, m, err
 }
 
-func (db *DB) Register(ctx context.Context, id, login, hashed_password string) error {
+func (db *DB) Register(ctx context.Context, id, login, hashedPassword string) error {
 	_, err := db.db.ExecContext(
 		ctx,
 		`INSERT INTO users (id, login, password) VALUES ($1, $2, $3)`,
 		id,
 		login,
-		hashed_password,
+		hashedPassword,
 	)
 
 	if err == nil {

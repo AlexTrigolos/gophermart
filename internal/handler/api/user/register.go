@@ -1,10 +1,10 @@
-package handler_api_user
+package handlerapiuser
 
 import (
 	"net/http"
 
 	"github.com/AlexTrigolos/gophermart/internal/form"
-	serializer_api_user "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
+	serializerapiuser "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
 	"go.uber.org/zap"
 )
 
@@ -23,7 +23,7 @@ type Register struct {
 }
 
 func NewRegister(authUser AuthUserRegister, logger *zap.Logger) *Register {
-	return &Register{authUser: authUser, serializer: serializer_api_user.NewRegisterSerializer(logger), logger: logger}
+	return &Register{authUser: authUser, serializer: serializerapiuser.NewRegisterSerializer(logger), logger: logger}
 }
 
 func (reg *Register) RegisterHandler(w http.ResponseWriter, r *http.Request) {
