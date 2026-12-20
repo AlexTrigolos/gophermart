@@ -1,4 +1,4 @@
-package serializer_api_user
+package serializerapiuser
 
 import (
 	"bytes"

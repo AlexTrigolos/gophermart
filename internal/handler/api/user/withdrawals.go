@@ -1,11 +1,11 @@
-package handler_api_user
+package handlerapiuser
 
 import (
 	"net/http"
 
 	"github.com/AlexTrigolos/gophermart/internal/auth"
 	"github.com/AlexTrigolos/gophermart/internal/model"
-	serializer_api_user "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
+	serializerapiuser "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
 	"go.uber.org/zap"
 )
 
@@ -24,7 +24,7 @@ type GetWithdrawals struct {
 }
 
 func NewGetWithdrawals(withdrawals WithdrawalsInfo, logger *zap.Logger) *GetWithdrawals {
-	return &GetWithdrawals{withdrawals: withdrawals, serializer: serializer_api_user.NewWithdrawalsSerializer(logger), logger: logger}
+	return &GetWithdrawals{withdrawals: withdrawals, serializer: serializerapiuser.NewWithdrawalsSerializer(logger), logger: logger}
 }
 
 func (gw *GetWithdrawals) GetWithdrawalsHandler(w http.ResponseWriter, r *http.Request) {

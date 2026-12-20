@@ -53,7 +53,7 @@ func (*MockInvalidHasher) Compare(hashedPassword string, password string) error 
 
 type MockDataBase struct{}
 
-func (*MockDataBase) Register(ctx context.Context, id, login, hashed_password string) error {
+func (*MockDataBase) Register(ctx context.Context, id, login, hashedPassword string) error {
 	return nil
 }
 func (*MockDataBase) Login(ctx context.Context, login string) (*model.DBUser, error) {
@@ -62,7 +62,7 @@ func (*MockDataBase) Login(ctx context.Context, login string) (*model.DBUser, er
 
 type MockInvalidDataBase struct{}
 
-func (*MockInvalidDataBase) Register(ctx context.Context, id, login, hashed_password string) error {
+func (*MockInvalidDataBase) Register(ctx context.Context, id, login, hashedPassword string) error {
 	return errors.New("проблема в Register")
 }
 func (*MockInvalidDataBase) Login(ctx context.Context, login string) (*model.DBUser, error) {
@@ -71,7 +71,7 @@ func (*MockInvalidDataBase) Login(ctx context.Context, login string) (*model.DBU
 
 type MockInvalidLoginDataBase struct{}
 
-func (*MockInvalidLoginDataBase) Register(ctx context.Context, id, login, hashed_password string) error {
+func (*MockInvalidLoginDataBase) Register(ctx context.Context, id, login, hashedPassword string) error {
 	return model.ErrConflictLogin
 }
 func (*MockInvalidLoginDataBase) Login(ctx context.Context, login string) (*model.DBUser, error) {

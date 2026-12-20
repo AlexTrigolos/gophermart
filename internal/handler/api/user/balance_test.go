@@ -1,4 +1,4 @@
-package handler_api_user
+package handlerapiuser
 
 import (
 	"context"
@@ -9,7 +9,7 @@ import (
 
 	"github.com/AlexTrigolos/gophermart/internal/auth"
 	"github.com/AlexTrigolos/gophermart/internal/model"
-	serializer_api_user "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
+	serializerapiuser "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-resty/resty/v2"
 	"github.com/stretchr/testify/assert"
@@ -95,7 +95,7 @@ func TestBalance_BalanceHandler(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			b := Balance{balance: tt.balance, serializer: serializer_api_user.NewBalanceSerializer(logger), logger: logger}
+			b := Balance{balance: tt.balance, serializer: serializerapiuser.NewBalanceSerializer(logger), logger: logger}
 
 			handler.Get("/api/user/balance", func(w http.ResponseWriter, r *http.Request) {
 				if tt.userID != "" {

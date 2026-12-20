@@ -17,7 +17,7 @@ import (
 
 type MockedDB struct{}
 
-func (*MockedDB) Register(ctx context.Context, id, login, hashed_password string) error {
+func (*MockedDB) Register(ctx context.Context, id, login, hashedPassword string) error {
 	return nil
 }
 func (*MockedDB) Login(ctx context.Context, login string) (*model.DBUser, error) {
@@ -72,8 +72,8 @@ func TestGenerateRoutes(t *testing.T) {
 
 	t.Run("удачный сгенерировали роуты", func(t *testing.T) {
 		// Get("/", handler.StatusHandler)
-		// Post("/api/user/register", handler_api_user.RegisterHandler)
-		// Post("/api/user/login", handler_api_user.LoginHandler)
+		// Post("/api/user/register", handlerapiuser.RegisterHandler)
+		// Post("/api/user/login", handlerapiuser.LoginHandler)
 		req := resty.New().R()
 		requests := [3][2]string{
 			{http.MethodGet, ""},
@@ -90,11 +90,11 @@ func TestGenerateRoutes(t *testing.T) {
 	})
 
 	t.Run("удачно сгенерировали роуты с проверкой авторизации", func(t *testing.T) {
-		// Post("/api/user/balance", handler_api_user.BalanceHandler)
-		// Post("/api/user/balance/withdraw", handler_api_user.WithdrawHandler)
-		// Get("/api/user/withdrawals", handler_api_user.GetWithdrawalsHandler)
-		// Post("/api/user/orders", handler_api_user.PostOrderHandler)
-		// Get("/api/user/orders", handler_api_user.GetOrdersHandler)
+		// Post("/api/user/balance", handlerapiuser.BalanceHandler)
+		// Post("/api/user/balance/withdraw", handlerapiuser.WithdrawHandler)
+		// Get("/api/user/withdrawals", handlerapiuser.GetWithdrawalsHandler)
+		// Post("/api/user/orders", handlerapiuser.PostOrderHandler)
+		// Get("/api/user/orders", handlerapiuser.GetOrdersHandler)
 		requests := [5]struct {
 			method string
 			path   string

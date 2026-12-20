@@ -1,10 +1,10 @@
-package handler_api_user
+package handlerapiuser
 
 import (
 	"net/http"
 
 	"github.com/AlexTrigolos/gophermart/internal/form"
-	serializer_api_user "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
+	serializerapiuser "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
 	"go.uber.org/zap"
 )
 
@@ -23,7 +23,7 @@ type Login struct {
 }
 
 func NewLogin(authUser AuthUserLogin, logger *zap.Logger) *Login {
-	return &Login{authUser: authUser, serializer: serializer_api_user.NewLoginSerializer(logger), logger: logger}
+	return &Login{authUser: authUser, serializer: serializerapiuser.NewLoginSerializer(logger), logger: logger}
 }
 
 func (log *Login) LoginHandler(w http.ResponseWriter, r *http.Request) {
