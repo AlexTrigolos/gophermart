@@ -1,12 +1,11 @@
 package handler_api_user
 
 import (
-	"bytes"
-	"encoding/json"
 	"net/http"
 
 	"github.com/AlexTrigolos/gophermart/internal/auth"
 	"github.com/AlexTrigolos/gophermart/internal/model"
+	serializer_api_user "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
 	"go.uber.org/zap"
 )
 
@@ -14,13 +13,18 @@ type BalanceInfo interface {
 	UserBalance(userID string) (*model.UserBalance, error)
 }
 
+type BalanceSerializer interface {
+	Serialize(w http.ResponseWriter, balance *model.UserBalance, err error)
+}
+
 type Balance struct {
-	balance BalanceInfo
-	logger  *zap.Logger
+	balance    BalanceInfo
+	serializer BalanceSerializer
+	logger     *zap.Logger
 }
 
 func NewBalance(balance BalanceInfo, logger *zap.Logger) *Balance {
-	return &Balance{balance: balance, logger: logger}
+	return &Balance{balance: balance, serializer: serializer_api_user.NewBalanceSerializer(logger), logger: logger}
 }
 
 func (b *Balance) BalanceHandler(w http.ResponseWriter, r *http.Request) {
@@ -32,21 +36,6 @@ func (b *Balance) BalanceHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	userBalance, err := b.balance.UserBalance(userID)
-	if err != nil {
-		b.logger.Error("не удалось получить данные баланса", zap.String("Error", err.Error()))
-		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
-		return
-	}
 
-	w.Header().Set("Content-Type", "application/json")
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(*userBalance); err != nil {
-		b.logger.Error("не удалось закодировать ответ", zap.String("Error", err.Error()))
-		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
-		return
-	}
-
-	w.WriteHeader(http.StatusOK)
-	w.Write(buf.Bytes())
+	b.serializer.Serialize(w, userBalance, err)
 }
