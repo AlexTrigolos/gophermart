@@ -1,19 +1,22 @@
 package handlerapiuser
 
 import (
+	"context"
 	"net/http"
+	"time"
 
 	"github.com/AlexTrigolos/gophermart/internal/form"
+	"github.com/AlexTrigolos/gophermart/internal/handler"
 	serializerapiuser "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
 	"go.uber.org/zap"
 )
 
 type AuthUserRegister interface {
-	RegisterUser(login, password string) (*http.Cookie, error)
+	RegisterUser(ctx context.Context, login, password string) (*http.Cookie, error)
 }
 
 type RegisterSerializer interface {
-	Serialize(w http.ResponseWriter, cookie *http.Cookie, err error)
+	Serialize(w http.ResponseWriter, cookie *http.Cookie)
 }
 
 type Register struct {
@@ -23,7 +26,7 @@ type Register struct {
 }
 
 func NewRegister(authUser AuthUserRegister, logger *zap.Logger) *Register {
-	return &Register{authUser: authUser, serializer: serializerapiuser.NewRegisterSerializer(logger), logger: logger}
+	return &Register{authUser: authUser, serializer: serializerapiuser.NewRegisterSerializer(), logger: logger}
 }
 
 func (reg *Register) RegisterHandler(w http.ResponseWriter, r *http.Request) {
@@ -34,7 +37,14 @@ func (reg *Register) RegisterHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cookie, err := reg.authUser.RegisterUser(user.Login, user.Password)
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
 
-	reg.serializer.Serialize(w, cookie, err)
+	cookie, err := reg.authUser.RegisterUser(ctx, user.Login, user.Password)
+	if err != nil {
+		handler.WriteError(w, reg.logger, err)
+		return
+	}
+
+	reg.serializer.Serialize(w, cookie)
 }

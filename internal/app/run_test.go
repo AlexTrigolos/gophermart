@@ -1,15 +1,39 @@
 package app
 
 import (
+	"context"
+	"database/sql"
 	"errors"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/AlexTrigolos/gophermart/internal/config"
+	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
+
+// testDSN совпадает со строкой подключения в mockPrepareServer.
+const testDSN = "postgres://gopher:gopherpassword@localhost:5432/gophermart?sslmode=disable"
+
+// dbAvailable проверяет доступность БД с коротким таймаутом: RunApp выполняет
+// реальные миграции и читает заказы, поэтому без PostgreSQL тест пропускается.
+func dbAvailable(t *testing.T) bool {
+	t.Helper()
+
+	database, err := sql.Open("pgx", testDSN)
+	if err != nil {
+		return false
+	}
+	defer database.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	return database.PingContext(ctx) == nil
+}
 
 type successes struct {
 	listen int
@@ -18,9 +42,10 @@ type successes struct {
 	auth   int
 }
 
-func mockSuccessListenAndServe(successLAS *int) func(addr string, handler http.Handler) error {
-	return func(addr string, handler http.Handler) error {
+func mockSuccessListenAndServe(successLAS *int) func(addr string, handler http.Handler, ctx context.Context) error {
+	return func(addr string, handler http.Handler, ctx context.Context) error {
 		*successLAS++
+		// имитируем немедленный сигнал ОС: RunApp обязан завершиться без ошибки
 		return nil
 	}
 }
@@ -50,7 +75,7 @@ func mockPrepareServer(successes *successes, logger *zap.Logger, err error) func
 	return func() (*config.Server, error) {
 		return &config.Server{
 			ListenAndServe:   mockSuccessListenAndServe(&successes.listen),
-			Config:           config.Config{DataBase: "postgres://gopher:gopherpassword@localhost:5432/gophermart?sslmode=disable"},
+			Config:           config.Config{DataBase: testDSN},
 			Logger:           logger,
 			LoggerMiddleware: mockLoggerMiddleware(&successes.logger),
 			GzipMiddleware:   mockGzipMiddleware(&successes.gzip),
@@ -73,6 +98,10 @@ func TestNewApp(t *testing.T) {
 }
 
 func TestRunApp(t *testing.T) {
+	if !dbAvailable(t) {
+		t.Skip("PostgreSQL недоступен: RunApp выполняет реальные миграции, тест пропущен")
+	}
+
 	tests := []struct {
 		name       string
 		logger     *zap.Logger
@@ -118,4 +147,32 @@ func TestRunApp(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRunAppGracefulShutdown(t *testing.T) {
+	if !dbAvailable(t) {
+		t.Skip("PostgreSQL недоступен: RunApp выполняет реальные миграции, тест пропущен")
+	}
+
+	t.Run("штатная остановка сервера не считается ошибкой", func(t *testing.T) {
+		successes := successes{listen: 0, logger: 0, gzip: 0, auth: 0}
+
+		app := mockApp(&successes, zap.NewNop(), nil)
+
+		// Имитируем остановку по сигналу ОС: ListenAndServe возвращает
+		// http.ErrServerClosed — RunApp обязан завершиться без ошибки.
+		app.prepareServer = func() (*config.Server, error) {
+			server, err := mockPrepareServer(&successes, zap.NewNop(), nil)()
+			if err != nil {
+				return server, err
+			}
+
+			server.ListenAndServe = func(_ string, _ http.Handler, _ context.Context) error {
+				return http.ErrServerClosed
+			}
+			return server, nil
+		}
+
+		require.NoError(t, app.RunApp())
+	})
 }

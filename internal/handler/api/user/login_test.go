@@ -1,6 +1,7 @@
 package handlerapiuser
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -22,7 +23,7 @@ const lCookieValue = "dc2ee267-d789-48dd-a52d-243be81729bb.8806668b94a375c80a66b
 
 type MockAuthUserLogin struct{}
 
-func (*MockAuthUserLogin) LoginUser(login, password string) (*http.Cookie, error) {
+func (*MockAuthUserLogin) LoginUser(ctx context.Context, login, password string) (*http.Cookie, error) {
 	return &http.Cookie{
 		Name:     string(auth.CookieName),
 		Value:    lCookieValue,
@@ -35,19 +36,19 @@ func (*MockAuthUserLogin) LoginUser(login, password string) (*http.Cookie, error
 
 type MockinvalidAuthUserLogin struct{}
 
-func (*MockinvalidAuthUserLogin) LoginUser(login, password string) (*http.Cookie, error) {
+func (*MockinvalidAuthUserLogin) LoginUser(ctx context.Context, login, password string) (*http.Cookie, error) {
 	return &http.Cookie{}, errors.New("ошибка логина")
 }
 
 type MockinvalidLoginAuthUserLogin struct{}
 
-func (*MockinvalidLoginAuthUserLogin) LoginUser(login, password string) (*http.Cookie, error) {
+func (*MockinvalidLoginAuthUserLogin) LoginUser(ctx context.Context, login, password string) (*http.Cookie, error) {
 	return &http.Cookie{}, model.ErrNoLoginUser
 }
 
 type MockinvalidPasswordAuthUserLogin struct{}
 
-func (*MockinvalidPasswordAuthUserLogin) LoginUser(login, password string) (*http.Cookie, error) {
+func (*MockinvalidPasswordAuthUserLogin) LoginUser(ctx context.Context, login, password string) (*http.Cookie, error) {
 	return &http.Cookie{}, service.ErrNotValidPassword
 }
 
@@ -130,7 +131,7 @@ func TestLogin_LoginHandler(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			login := Login{authUser: tt.authUser, serializer: serializerapiuser.NewLoginSerializer(zap.NewNop()), logger: zap.NewNop()}
+			login := Login{authUser: tt.authUser, serializer: serializerapiuser.NewLoginSerializer(), logger: zap.NewNop()}
 			handler.Post("/api/user/login", login.LoginHandler)
 			srv := httptest.NewServer(handler)
 			defer srv.Close()

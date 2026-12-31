@@ -90,7 +90,7 @@ func TestOrderService_PostOrder(t *testing.T) {
 			wantMy:           true,
 			wantNew:          false,
 			wantDBCalled:     true,
-			wantStatusCalled: true,
+			wantStatusCalled: false,
 		},
 		{
 			name:             "заказ уже существует у другого пользователя",
@@ -100,7 +100,7 @@ func TestOrderService_PostOrder(t *testing.T) {
 			wantMy:           false,
 			wantNew:          false,
 			wantDBCalled:     true,
-			wantStatusCalled: true,
+			wantStatusCalled: false,
 		},
 		{
 			name:             "невалидный номер — БД и статус не трогаем",
@@ -150,26 +150,13 @@ func TestOrderService_PostOrder(t *testing.T) {
 			wantDBCalled:     true,
 			wantStatusCalled: true,
 		},
-		{
-			// документируем текущее поведение: ErrChannelFull
-			// не «игнорируется», а всё равно возвращается наружу
-			name:             "ErrChannelFull возвращается наружу",
-			orderID:          validOrder,
-			db:               &mockOrderDB{my: true, new: true},
-			status:           &mockStatusOrder{err: model.ErrChannelFull},
-			wantMy:           true,
-			wantNew:          true,
-			wantErr:          "channelFull",
-			wantDBCalled:     true,
-			wantStatusCalled: true,
-		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := NewOrderService(tt.db, tt.status)
 
-			my, new, err := svc.PostOrder("user-1", tt.orderID)
+			my, new, err := svc.PostOrder(t.Context(), "user-1", tt.orderID)
 
 			if tt.wantErr != "" {
 				require.ErrorContains(t, err, tt.wantErr)
@@ -227,7 +214,7 @@ func TestOrderService_GetOrders(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := NewOrderService(tt.db, &mockStatusOrder{})
 
-			orders, err := svc.GetOrders("user-1")
+			orders, err := svc.GetOrders(t.Context(), "user-1")
 
 			if tt.wantErr != "" {
 				require.ErrorContains(t, err, tt.wantErr)

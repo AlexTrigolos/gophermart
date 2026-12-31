@@ -1,6 +1,7 @@
 package handlerapiuser
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -23,7 +24,7 @@ type mockGetOrdersService struct {
 	gotUser string
 }
 
-func (m *mockGetOrdersService) GetOrders(userID string) ([]model.UserOrder, error) {
+func (m *mockGetOrdersService) GetOrders(ctx context.Context, userID string) ([]model.UserOrder, error) {
 	m.called = true
 	m.gotUser = userID
 	return m.orders, m.err
@@ -95,7 +96,7 @@ func TestOrders_OrdersHandler(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			o := GetOrders{orders: tt.svc, serializer: serializerapiuser.NewOrdersSerializer(zap.NewNop()), logger: zap.NewNop()}
+			o := GetOrders{orders: tt.svc, serializer: serializerapiuser.NewOrdersSerializer(), logger: zap.NewNop()}
 
 			router := chi.NewRouter()
 			if tt.userID != "" {

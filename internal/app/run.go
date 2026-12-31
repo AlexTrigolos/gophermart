@@ -1,12 +1,18 @@
 package app
 
 import (
+	"context"
 	"database/sql"
+	"errors"
 	"log/slog"
+	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
-	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5"
+	// регистрирует драйвер database/sql с именем "pgx", используемый в sql.Open
+	_ "github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/AlexTrigolos/gophermart/internal/client"
 	"github.com/AlexTrigolos/gophermart/internal/config"
@@ -15,6 +21,10 @@ import (
 	"github.com/AlexTrigolos/gophermart/internal/router"
 	"go.uber.org/zap"
 )
+
+// Сколько ждём завершения воркеров статусов заказов: клиентский запрос 30 сек,
+// запрос к бд 3 сек, с запасом 60.
+const workersShutdownTimeout = time.Minute
 
 func logAndReturnError(logger *zap.Logger, err error) error {
 	logger.Error("запуск сервера", zap.String("Error", err.Error()))
@@ -62,10 +72,7 @@ func (a App) RunApp() error {
 
 	db, dbDrv, m, err := model.NewDB(database, &migrateDB.MigrationService{})
 
-	if err != nil {
-		return logAndReturnError(logger, err)
-	}
-
+	// При ошибке миграции созданные ресурсы будут освобождены, после чего проверяем ошибку.
 	defer func() {
 		if dbDrv != nil {
 			(*dbDrv).Close()
@@ -74,6 +81,10 @@ func (a App) RunApp() error {
 			m.Close()
 		}
 	}()
+
+	if err != nil {
+		return logAndReturnError(logger, err)
+	}
 
 	accrualClient := client.NewAccrualClient(config.AccrualAddr, logger)
 
@@ -85,13 +96,15 @@ func (a App) RunApp() error {
 		return logAndReturnError(logger, err)
 	}
 
+	// Останавливаем воркеры до закрытия бд: при остановке они сбрасывают
+	// накопленные статусы заказов, а запись идёт в открытое ещё соединение.
 	defer func() {
 		close(doneCh)
 
 		select {
 		case <-soFinishCh:
-		case <-time.After(time.Minute): // клиентский запрос 30 сек, запрос к бд 3 сек, с запасом 60
-			logger.Info("При завершении не дождались закрытия удалителя")
+		case <-time.After(workersShutdownTimeout):
+			logger.Warn("при завершении не дождались остановки воркеров статусов заказов")
 		}
 	}()
 
@@ -99,9 +112,14 @@ func (a App) RunApp() error {
 
 	rtr := r.GenerateRoutes(server)
 
-	err = server.ListenAndServe(config.Addr, rtr)
-	if err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	err = server.ListenAndServe(config.Addr, rtr, ctx)
+	if err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return logAndReturnError(logger, err)
 	}
+
+	logger.Info("сервер остановлен")
 	return nil
 }

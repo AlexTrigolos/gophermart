@@ -1,6 +1,7 @@
 package client
 
 import (
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -67,15 +68,23 @@ func TestAccrualClient_GetOrderStatus(t *testing.T) {
 			respStatus: StatusProcessed,
 			accrual:    accrual,
 			want:       nil,
-			wantErr:    ErrClientInternalServerError,
+			wantErr:    &TemporaryError{StatusCode: http.StatusInternalServerError, Err: fmt.Errorf("код %d", http.StatusInternalServerError)},
 		},
 		{
-			name:       "неожиданная ошибка",
-			status:     http.StatusNetworkAuthenticationRequired,
+			name:       "502 — временная ошибка",
+			status:     http.StatusBadGateway,
+			respStatus: StatusProcessed,
+			accrual:    accrual,
+			want:       nil,
+			wantErr:    &TemporaryError{StatusCode: http.StatusBadGateway, Err: fmt.Errorf("код %d", http.StatusBadGateway)},
+		},
+		{
+			name:       "неожиданная ошибка (4xx) — постоянная",
+			status:     http.StatusPaymentRequired,
 			respStatus: StatusRegistered,
 			accrual:    accrual,
 			want:       nil,
-			wantErr:    ErrClientUnexpectedError,
+			wantErr:    &PermanentError{StatusCode: http.StatusPaymentRequired, Err: ErrClientUnexpectedError},
 		},
 	}
 	for _, tt := range tests {
@@ -89,7 +98,7 @@ func TestAccrualClient_GetOrderStatus(t *testing.T) {
 			defer srv.Close()
 
 			ac := NewAccrualClient(srv.URL, zap.NewNop())
-			got, err := ac.GetOrderStatus(orderID)
+			got, err := ac.GetOrderStatus(t.Context(), orderID)
 			if tt.wantErr == nil {
 				require.NoError(t, err)
 				assert.Equal(t, tt.want.Order, got.Order)
@@ -113,6 +122,7 @@ func TestAccrualClient_handleOK(t *testing.T) {
 		status  AccrualStatus
 		accrual float64
 		err     bool
+		wantReq string
 	}{
 		{
 			name:    "удачно",
@@ -141,6 +151,35 @@ func TestAccrualClient_handleOK(t *testing.T) {
 			status: StatusProcessing,
 			err:    true,
 		},
+		{
+			name:    "неизвестный статус",
+			order:   "1234",
+			status:  "SOMETHING_NEW",
+			accrual: 500,
+			err:     true,
+		},
+		{
+			name:    "пустой статус",
+			order:   "1234",
+			status:  "",
+			accrual: 500,
+			err:     true,
+		},
+		{
+			name:    "номер заказа не совпадает",
+			order:   "1234",
+			status:  StatusProcessed,
+			accrual: 500,
+			err:     true,
+			wantReq: "9999",
+		},
+		{
+			name:    "отрицательное начисление",
+			order:   "1234",
+			status:  StatusProcessed,
+			accrual: -1,
+			err:     true,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -151,7 +190,11 @@ func TestAccrualClient_handleOK(t *testing.T) {
 						`","accrual":` + strconv.FormatFloat(tt.accrual, 'f', -1, 64) + `}`,
 				)),
 			}
-			res, err := ac.handleOK(resp)
+			reqOrder := tt.order
+			if tt.wantReq != "" {
+				reqOrder = tt.wantReq
+			}
+			res, err := ac.handleOK(resp, reqOrder)
 			if !tt.err {
 				require.NoError(t, err)
 				assert.Equal(t, &AccrualOrder{
@@ -208,10 +251,35 @@ func TestAccrualClient_parseRetryAfter(t *testing.T) {
 			h:    "123",
 			want: 123 * time.Second,
 		},
+		{
+			name: "HTTP-дата в будущем",
+			h:    time.Now().Add(30 * time.Second).UTC().Format(http.TimeFormat),
+			want: 30 * time.Second,
+		},
+		{
+			name: "HTTP-дата в прошлом",
+			h:    time.Now().Add(-time.Hour).UTC().Format(http.TimeFormat),
+			want: 0,
+		},
+		{
+			name: "слишком большое число — потолок",
+			h:    strconv.FormatInt(int64(retryAfterMax/time.Second)+1, 10),
+			want: retryAfterMax,
+		},
+		{
+			name: "переполнение при умножении — потолок",
+			h:    "99999999999999999999",
+			want: 60 * time.Second,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := ac.parseRetryAfter(tt.h)
+			if tt.name == "HTTP-дата в будущем" {
+				// Допуск на выполнение теста: дата округляется до секунды.
+				assert.InDelta(t, tt.want, got, float64(time.Second))
+				return
+			}
 			assert.Equal(t, tt.want, got)
 		})
 	}

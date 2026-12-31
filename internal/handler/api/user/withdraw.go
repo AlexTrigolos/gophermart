@@ -1,20 +1,23 @@
 package handlerapiuser
 
 import (
+	"context"
 	"net/http"
+	"time"
 
-	"github.com/AlexTrigolos/gophermart/internal/auth"
+	"github.com/AlexTrigolos/gophermart/internal/config/middleware"
 	"github.com/AlexTrigolos/gophermart/internal/form"
+	"github.com/AlexTrigolos/gophermart/internal/handler"
 	serializerapiuser "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
 	"go.uber.org/zap"
 )
 
 type WithdrawService interface {
-	Withdraw(userID, orderID string, sum float64) error
+	Withdraw(ctx context.Context, userID, orderID string, sum float64) error
 }
 
 type WithdrawSerializer interface {
-	Serialize(w http.ResponseWriter, err error)
+	Serialize(w http.ResponseWriter)
 }
 
 type Withdraw struct {
@@ -24,11 +27,11 @@ type Withdraw struct {
 }
 
 func NewWithdraw(withdraw WithdrawService, logger *zap.Logger) *Withdraw {
-	return &Withdraw{withdraw: withdraw, serializer: serializerapiuser.NewWithdrawSerializer(logger), logger: logger}
+	return &Withdraw{withdraw: withdraw, serializer: serializerapiuser.NewWithdrawSerializer(), logger: logger}
 }
 
 func (wd *Withdraw) WithdrawHandler(w http.ResponseWriter, r *http.Request) {
-	userID, ok := r.Context().Value(auth.CookieName).(string)
+	userID, ok := middleware.GetUser(r.Context())
 	if !ok {
 		wd.logger.Error("не установлено значение user_id в контексте")
 		http.Error(w, http.StatusText(http.StatusUnauthorized), http.StatusUnauthorized)
@@ -42,7 +45,14 @@ func (wd *Withdraw) WithdrawHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err := wd.withdraw.Withdraw(userID, reqWithdraw.Order, reqWithdraw.Sum)
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
 
-	wd.serializer.Serialize(w, err)
+	err := wd.withdraw.Withdraw(ctx, userID, reqWithdraw.Order, reqWithdraw.Sum)
+	if err != nil {
+		handler.WriteError(w, wd.logger, err)
+		return
+	}
+
+	wd.serializer.Serialize(w)
 }

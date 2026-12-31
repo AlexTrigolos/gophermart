@@ -42,12 +42,12 @@ func Test_parseFlagsAndEnvs(t *testing.T) {
 		{
 			name:        "не указаны флаги и env secretKey",
 			env:         [][2]string{},
-			args:        []string{"-a=:9091", "-d=flag_db_string"},
+			args:        []string{"-a=:9091", "-d=flag_db_string", "-r=flag_accrual_addr"},
 			runAddr:     ":9091",
 			dataBase:    "flag_db_string",
 			secretKey:   "",
-			accrualAddr: "",
-			wantErr:     "секретный ключ не указан",
+			accrualAddr: "flag_accrual_addr",
+			wantErr:     "",
 		},
 		{
 			name:        "не указаны флаги и env accrualAddr",
@@ -93,10 +93,10 @@ func Test_parseFlagsAndEnvs(t *testing.T) {
 				{"ACCRUAL_SYSTEM_ADDRESS", "env_accrual_addr"},
 			},
 			args:        []string{"-a=:9091", "-d=flag_db_string", "-s=flag_secret_key", "-r=flag_accrual_addr"},
-			runAddr:     ":9099",
-			dataBase:    "env_db_string",
-			secretKey:   "env_secret_key",
-			accrualAddr: "env_accrual_addr",
+			runAddr:     ":9091",
+			dataBase:    "flag_db_string",
+			secretKey:   "flag_secret_key",
+			accrualAddr: "flag_accrual_addr",
 			wantErr:     "",
 		},
 	}
@@ -117,7 +117,12 @@ func Test_parseFlagsAndEnvs(t *testing.T) {
 				require.NoError(t, err)
 				assert.Equal(t, tt.runAddr, config.Addr)
 				assert.Equal(t, tt.dataBase, config.DataBase)
-				assert.Equal(t, tt.secretKey, config.SecretKey)
+				if tt.name == "не указаны флаги и env secretKey" {
+					assert.IsType(t, "", config.SecretKey)
+					assert.Len(t, config.SecretKey, 64)
+				} else {
+					assert.Equal(t, tt.secretKey, config.SecretKey)
+				}
 				assert.Equal(t, tt.accrualAddr, config.AccrualAddr)
 			}
 		})

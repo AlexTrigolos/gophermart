@@ -8,6 +8,8 @@ import (
 	"go.uber.org/zap"
 )
 
+const AuthKeyName = "gophermart_auth"
+
 type SignedCookie struct {
 	signer *auth.Signer
 	logger *zap.Logger
@@ -38,6 +40,11 @@ func (sc SignedCookie) SignedCookieMiddleware(h http.Handler) http.Handler {
 			return
 		}
 
-		h.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), auth.CookieName, id)))
+		h.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), AuthKeyName, id)))
 	})
+}
+
+func GetUser(ctx context.Context) (string, bool) {
+	id, ok := ctx.Value(AuthKeyName).(string)
+	return id, ok
 }

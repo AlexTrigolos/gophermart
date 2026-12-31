@@ -1,6 +1,9 @@
 package model
 
-import "errors"
+import (
+	"encoding/json"
+	"errors"
+)
 
 var ErrConflictLogin = errors.New("conflictLogin")
 var ErrNoLoginUser = errors.New("noLoginUser")
@@ -10,7 +13,6 @@ var ErrConflictOrder = errors.New("conflictOrder")
 var ErrInsufficientFunds = errors.New("insufficientFunds")
 
 var ErrDoneChannelClosed = errors.New("doneChannelClosed")
-var ErrChannelFull = errors.New("channelFull")
 
 type DBUser struct {
 	ID       string
@@ -24,8 +26,8 @@ type RequestUser struct {
 }
 
 type RequestWithdraw struct {
-	Order string  `json:"order"`
-	Sum   float64 `json:"sum"`
+	Order string `json:"order"`
+	Sum json.RawMessage `json:"sum"`
 }
 
 type UserBalance struct {

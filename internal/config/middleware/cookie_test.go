@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -31,7 +32,7 @@ func TestSignedCookie_SignedCookieMiddleware(t *testing.T) {
 
 	var gotUserID string
 	handler := signedCookie.SignedCookieMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotUserID = r.Context().Value(auth.CookieName).(string)
+		gotUserID = r.Context().Value(AuthKeyName).(string)
 		w.WriteHeader(http.StatusOK)
 	}))
 	srv := httptest.NewServer(handler)
@@ -77,6 +78,48 @@ func TestSignedCookie_SignedCookieMiddleware(t *testing.T) {
 			if tt.name == "есть полностью валидный куки" {
 				assert.Equal(t, "valid_user_cookie", gotUserID)
 			}
+		})
+	}
+}
+
+func TestGetUser(t *testing.T) {
+	tests := []struct {
+		name   string
+		ctx    context.Context
+		wantID string
+		wantOK bool
+	}{
+		{
+			name:   "пользователь есть в контексте",
+			ctx:    context.WithValue(context.Background(), AuthKeyName, "user-1"),
+			wantID: "user-1",
+			wantOK: true,
+		},
+		{
+			name:   "контекст без ключа — не паникует",
+			ctx:    context.Background(),
+			wantID: "",
+			wantOK: false,
+		},
+		{
+			name:   "значение не строка — не паникует",
+			ctx:    context.WithValue(context.Background(), AuthKeyName, 42),
+			wantID: "",
+			wantOK: false,
+		},
+		{
+			name:   "ключ из другого middleware не подходит",
+			ctx:    context.WithValue(context.Background(), auth.CookieName, "user-1"),
+			wantID: "",
+			wantOK: false,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			gotID, gotOK := GetUser(tt.ctx)
+
+			assert.Equal(t, tt.wantID, gotID)
+			assert.Equal(t, tt.wantOK, gotOK)
 		})
 	}
 }

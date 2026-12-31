@@ -7,8 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/AlexTrigolos/gophermart/internal/auth"
-	"github.com/AlexTrigolos/gophermart/internal/model"
+	"github.com/AlexTrigolos/gophermart/internal/config/middleware"
 	serializerapiuser "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
 	"github.com/AlexTrigolos/gophermart/internal/service"
 	"github.com/go-chi/chi/v5"
@@ -29,7 +28,7 @@ type mockPostOrderService struct {
 	gotID   string
 }
 
-func (m *mockPostOrderService) PostOrder(userID string, orderID string) (bool, bool, error) {
+func (m *mockPostOrderService) PostOrder(ctx context.Context, userID string, orderID string) (bool, bool, error) {
 	m.called = true
 	m.gotUser = userID
 	m.gotID = orderID
@@ -40,7 +39,7 @@ func (m *mockPostOrderService) PostOrder(userID string, orderID string) (bool, b
 func withUserID(userID string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			ctx := context.WithValue(r.Context(), auth.CookieName, userID)
+			ctx := context.WithValue(r.Context(), middleware.AuthKeyName, userID)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
@@ -129,11 +128,11 @@ func TestPostOrder_PostOrderHandler(t *testing.T) {
 			wantService: true,
 		},
 		{
-			name:        "канал переполнен — 418",
+			name:        "канал переполнен — 202",
 			body:        validOrderID,
 			userID:      "user-1",
-			svc:         &mockPostOrderService{err: model.ErrChannelFull},
-			want:        want{statusCode: http.StatusTeapot, contentType: "text/plain; charset=utf-8", response: "Мы сохранили заказ, но не смогли добавить на обновление статуса. Повторите попытку позже.\n"},
+			svc:         &mockPostOrderService{my: true, new: true},
+			want:        want{statusCode: http.StatusAccepted, contentType: "text/plain; charset=utf-8"},
 			wantService: true,
 		},
 		{
@@ -148,7 +147,7 @@ func TestPostOrder_PostOrderHandler(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			po := PostOrder{orderService: tt.svc, logger: zap.NewNop(), serializer: serializerapiuser.NewPostOrderSerializer(zap.NewNop())}
+			po := PostOrder{orderService: tt.svc, logger: zap.NewNop(), serializer: serializerapiuser.NewPostOrderSerializer()}
 
 			router := chi.NewRouter()
 			if tt.userID != "" {

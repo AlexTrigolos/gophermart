@@ -10,7 +10,6 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/golang-migrate/migrate/v4/database"
-	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5"
 	"github.com/jackc/pgerrcode"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/assert"
@@ -236,7 +235,7 @@ func TestDB_AddOrder(t *testing.T) {
 			name:              "удачное добавление заказа",
 			userID:            "user_id",
 			orderID:           "order_id",
-			willSuccessReturn: sqlmock.NewRows([]string{"user_id", "isNew"}).AddRow("user_id", true),
+			willSuccessReturn: sqlmock.NewRows([]string{"user_id", "xmax"}).AddRow("user_id", uint32(0)),
 			wantErr:           "",
 			wantMy:            true,
 			wantNew:           true,
@@ -245,7 +244,7 @@ func TestDB_AddOrder(t *testing.T) {
 			name:              "удачное получение заказа",
 			userID:            "user_id",
 			orderID:           "order_id",
-			willSuccessReturn: sqlmock.NewRows([]string{"user_id", "isNew"}).AddRow("user_id", false),
+			willSuccessReturn: sqlmock.NewRows([]string{"user_id", "xmax"}).AddRow("user_id", uint32(123)),
 			wantErr:           "",
 			wantMy:            true,
 			wantNew:           false,
@@ -263,7 +262,7 @@ func TestDB_AddOrder(t *testing.T) {
 			name:              "удачное определение чужлого заказа",
 			userID:            "user_id",
 			orderID:           "order_id",
-			willSuccessReturn: sqlmock.NewRows([]string{"user_id", "isNew"}).AddRow("other_user_id", false),
+			willSuccessReturn: sqlmock.NewRows([]string{"user_id", "xmax"}).AddRow("other_user_id", uint32(123)),
 			wantErr:           "",
 			wantMy:            false,
 			wantNew:           false,
@@ -272,11 +271,11 @@ func TestDB_AddOrder(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if tt.wantErr == "" {
-				mock.ExpectQuery(`INSERT INTO orders \(user_id, id\) VALUES \(\$1, \$2\) ON CONFLICT \(id\) DO UPDATE SET user_id = orders.user_id RETURNING user_id, \(uploaded_at = now\(\)\) AS is_new`).
+				mock.ExpectQuery(`INSERT INTO orders \(user_id, id\) VALUES \(\$1, \$2\) ON CONFLICT \(id\) DO UPDATE SET user_id = orders.user_id RETURNING user_id, xmax`).
 					WithArgs(tt.userID, tt.orderID).
 					WillReturnRows(tt.willSuccessReturn)
 			} else {
-				mock.ExpectQuery(`INSERT INTO orders \(user_id, id\) VALUES \(\$1, \$2\) ON CONFLICT \(id\) DO UPDATE SET user_id = orders.user_id RETURNING user_id, \(uploaded_at = now\(\)\) AS is_new`).
+				mock.ExpectQuery(`INSERT INTO orders \(user_id, id\) VALUES \(\$1, \$2\) ON CONFLICT \(id\) DO UPDATE SET user_id = orders.user_id RETURNING user_id, xmax`).
 					WithArgs(tt.userID, tt.orderID).
 					WillReturnError(tt.willFailReturn)
 			}

@@ -6,7 +6,7 @@ import (
 
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/golang-migrate/migrate/v4/database"
-	"github.com/golang-migrate/migrate/v4/database/postgres"
+	"github.com/golang-migrate/migrate/v4/database/pgx/v5"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 )
 
@@ -21,7 +21,7 @@ func (*MigrationService) RunMigrations(db *sql.DB) (*database.Driver, *migrate.M
 		return nil, nil, err
 	}
 
-	dbDrv, err := postgres.WithInstance(db, &postgres.Config{})
+	dbDrv, err := pgx.WithInstance(db, &pgx.Config{})
 	if err != nil {
 		return &dbDrv, nil, err
 	}

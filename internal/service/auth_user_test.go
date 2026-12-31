@@ -159,7 +159,7 @@ func TestAuthUser_RegisterUser(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			authUser := AuthUser{db: tt.db, signer: &MockSigner{}, hasher: tt.hasher}
 
-			cookie, err := authUser.RegisterUser(tt.login, tt.password)
+			cookie, err := authUser.RegisterUser(t.Context(), tt.login, tt.password)
 			if tt.err == "" {
 				require.NoError(t, err)
 				assert.Equal(t, tt.want, cookie)
@@ -228,7 +228,7 @@ func TestAuthUser_LoginUser(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			authUser := AuthUser{db: tt.db, signer: &MockSigner{}, hasher: tt.hasher}
 
-			cookie, err := authUser.LoginUser(tt.login, tt.password)
+			cookie, err := authUser.LoginUser(t.Context(), tt.login, tt.password)
 			if tt.err == "" {
 				require.NoError(t, err)
 				assert.Equal(t, tt.want, cookie)

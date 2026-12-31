@@ -92,15 +92,19 @@ func (db *DB) UserBalance(ctx context.Context, userID string) (*UserBalance, err
 
 func (db *DB) AddOrder(ctx context.Context, userID, orderID string) (bool, bool, error) {
 	var existingUserID string
-	var isNew bool
+	var xmax uint32
 	err := db.db.QueryRowContext(
 		ctx,
-		`INSERT INTO orders (user_id, id) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET user_id = orders.user_id RETURNING user_id, (uploaded_at = now()) AS is_new`,
+		`INSERT INTO orders (user_id, id) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET user_id = orders.user_id RETURNING user_id, xmax`,
 		userID,
 		orderID,
-	).Scan(&existingUserID, &isNew)
+	).Scan(&existingUserID, &xmax)
 
-	return existingUserID == userID, isNew, err
+	if err != nil {
+		return false, false, err
+	}
+
+	return existingUserID == userID, xmax == 0, nil
 }
 
 func (db *DB) UpdateStatus(ctx context.Context, orders []OrderStatusUpdate) error {

@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"time"
 
 	"github.com/AlexTrigolos/gophermart/internal/model"
 )
@@ -26,36 +25,30 @@ func NewOrderService(db DataBaseOrder, statusOrder StatusOrder) *OrderService {
 	return &OrderService{db: db, statusOrder: statusOrder}
 }
 
-func (os *OrderService) PostOrder(userID string, orderID string) (bool, bool, error) {
+func (os *OrderService) PostOrder(ctx context.Context, userID string, orderID string) (bool, bool, error) {
 	valid, err := CheckLuna(orderID)
 	if err != nil || !valid {
 		return false, false, ErrNotValidOrderID
 	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
 
 	my, new, err := os.db.AddOrder(ctx, userID, orderID)
 	if err != nil {
 		return false, false, err
 	}
 
-	err = os.statusOrder.AddOrder(orderID)
-	// ошибки очереди не фатальны: заказ уже в БД, при старте он будет загружен из неё
-	if err != nil && !errors.Is(err, model.ErrDoneChannelClosed) && !errors.Is(err, model.ErrChannelFull) {
-		return false, false, err
+	if !new {
+		return my, new, nil
 	}
 
-	if errors.Is(err, model.ErrChannelFull) {
-		return my, new, err
+	err = os.statusOrder.AddOrder(orderID)
+	// ошибки очереди не фатальны: заказ уже в БД, при старте он будет загружен из неё
+	if err != nil && !errors.Is(err, model.ErrDoneChannelClosed) {
+		return false, false, err
 	}
 
 	return my, new, nil
 }
 
-func (os *OrderService) GetOrders(userID string) ([]model.UserOrder, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-
+func (os *OrderService) GetOrders(ctx context.Context, userID string) ([]model.UserOrder, error) {
 	return os.db.UserOrders(ctx, userID)
 }

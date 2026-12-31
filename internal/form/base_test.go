@@ -31,7 +31,7 @@ func TestValidate(t *testing.T) {
 		},
 		{
 			name:     "передан не json",
-			body:     "",
+			body:     "vfvf",
 			wantText: "не можем декодировать JSON тело запроса",
 			wantCode: http.StatusBadRequest,
 		},
@@ -40,6 +40,30 @@ func TestValidate(t *testing.T) {
 			body:     `{"login":"` + strings.Repeat("a", 1020) + `"}`,
 			wantText: "тело запроса слишком большое",
 			wantCode: http.StatusRequestEntityTooLarge,
+		},
+		{
+			name:     "несколько JSON-объектов в теле",
+			body:     `{"name":"alex"} {"name":"second"}`,
+			wantText: "в теле запроса несколько значений",
+			wantCode: http.StatusBadRequest,
+		},
+		{
+			name:     "мусор после валидного объекта",
+			body:     `{"name":"alex","money":"100.30"} garbage`,
+			wantText: "в теле запроса несколько значений",
+			wantCode: http.StatusBadRequest,
+		},
+		{
+			name:     "пробелы после объекта — это ок",
+			body:     `{"login":"alex","balance":"100.30"}    `,
+			wantText: "",
+			wantCode: 0,
+		},
+		{
+			name:     "пустое тело",
+			body:     "",
+			wantText: "тело запроса пустое",
+			wantCode: http.StatusBadRequest,
 		},
 	}
 	for _, tt := range tests {

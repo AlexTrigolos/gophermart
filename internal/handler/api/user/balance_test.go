@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/AlexTrigolos/gophermart/internal/auth"
+	"github.com/AlexTrigolos/gophermart/internal/config/middleware"
 	"github.com/AlexTrigolos/gophermart/internal/model"
 	serializerapiuser "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
 	"github.com/go-chi/chi/v5"
@@ -17,12 +17,12 @@ import (
 	"go.uber.org/zap"
 )
 
-// Кука, которую SignedCookieMiddleware кладёт в контекст под ключом auth.CookieName.
+// Кука, которую SignedCookieMiddleware кладёт в контекст под ключом AuthKeyName.
 const validUserID = "dc2ee267-d789-48dd-a52d-243be81729bb"
 
 type MockBalanceOK struct{}
 
-func (*MockBalanceOK) UserBalance(userID string) (*model.UserBalance, error) {
+func (*MockBalanceOK) UserBalance(ctx context.Context, userID string) (*model.UserBalance, error) {
 	return &model.UserBalance{
 		Balance:   1250.50,
 		Withdrawn: 300.00,
@@ -31,7 +31,7 @@ func (*MockBalanceOK) UserBalance(userID string) (*model.UserBalance, error) {
 
 type MockBalanceError struct{}
 
-func (*MockBalanceError) UserBalance(userID string) (*model.UserBalance, error) {
+func (*MockBalanceError) UserBalance(ctx context.Context, userID string) (*model.UserBalance, error) {
 	return nil, errors.New("сбой БД")
 }
 
@@ -95,11 +95,11 @@ func TestBalance_BalanceHandler(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			b := Balance{balance: tt.balance, serializer: serializerapiuser.NewBalanceSerializer(logger), logger: logger}
+			b := Balance{balance: tt.balance, serializer: serializerapiuser.NewBalanceSerializer(), logger: logger}
 
 			handler.Get("/api/user/balance", func(w http.ResponseWriter, r *http.Request) {
 				if tt.userID != "" {
-					r = r.WithContext(context.WithValue(r.Context(), auth.CookieName, tt.userID))
+					r = r.WithContext(context.WithValue(r.Context(), middleware.AuthKeyName, tt.userID))
 				}
 				b.BalanceHandler(w, r)
 			})

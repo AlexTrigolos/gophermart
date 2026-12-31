@@ -1,19 +1,22 @@
 package handlerapiuser
 
 import (
+	"context"
 	"net/http"
+	"time"
 
 	"github.com/AlexTrigolos/gophermart/internal/form"
+	"github.com/AlexTrigolos/gophermart/internal/handler"
 	serializerapiuser "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
 	"go.uber.org/zap"
 )
 
 type AuthUserLogin interface {
-	LoginUser(login, password string) (*http.Cookie, error)
+	LoginUser(ctx context.Context, login, password string) (*http.Cookie, error)
 }
 
 type LoginSerializer interface {
-	Serialize(w http.ResponseWriter, cookie *http.Cookie, err error)
+	Serialize(w http.ResponseWriter, cookie *http.Cookie)
 }
 
 type Login struct {
@@ -23,7 +26,7 @@ type Login struct {
 }
 
 func NewLogin(authUser AuthUserLogin, logger *zap.Logger) *Login {
-	return &Login{authUser: authUser, serializer: serializerapiuser.NewLoginSerializer(logger), logger: logger}
+	return &Login{authUser: authUser, serializer: serializerapiuser.NewLoginSerializer(), logger: logger}
 }
 
 func (log *Login) LoginHandler(w http.ResponseWriter, r *http.Request) {
@@ -34,7 +37,14 @@ func (log *Login) LoginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cookie, err := log.authUser.LoginUser(user.Login, user.Password)
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
 
-	log.serializer.Serialize(w, cookie, err)
+	cookie, err := log.authUser.LoginUser(ctx, user.Login, user.Password)
+	if err != nil {
+		handler.WriteError(w, log.logger, err)
+		return
+	}
+
+	log.serializer.Serialize(w, cookie)
 }

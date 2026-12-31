@@ -18,8 +18,16 @@ func ValidateUser(w http.ResponseWriter, rBody io.ReadCloser) (model.RequestUser
 		return reqUser, &FormError{Text: "переданный вами login пустой", Code: http.StatusBadRequest}
 	}
 
+	if len(reqUser.Login) > 255 {
+		return reqUser, &FormError{Text: "переданный вами login слишком длинный", Code: http.StatusBadRequest}
+	}
+
 	if reqUser.Password == "" {
 		return reqUser, &FormError{Text: "переданный вами password пустой", Code: http.StatusBadRequest}
+	}
+
+	if len(reqUser.Password) > 72 {
+		return reqUser, &FormError{Text: "переданный вами password слишком длинный", Code: http.StatusBadRequest}
 	}
 
 	return reqUser, nil

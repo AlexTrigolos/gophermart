@@ -1,6 +1,7 @@
 package handlerapiuser
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -21,7 +22,7 @@ const rCookieValue = "dc2ee267-d789-48dd-a52d-243be81729bb.8806668b94a375c80a66b
 
 type MockAuthUserRegister struct{}
 
-func (*MockAuthUserRegister) RegisterUser(login, password string) (*http.Cookie, error) {
+func (*MockAuthUserRegister) RegisterUser(ctx context.Context, login, password string) (*http.Cookie, error) {
 	return &http.Cookie{
 		Name:     string(auth.CookieName),
 		Value:    rCookieValue,
@@ -34,13 +35,13 @@ func (*MockAuthUserRegister) RegisterUser(login, password string) (*http.Cookie,
 
 type MockinvalidAuthUserRegister struct{}
 
-func (*MockinvalidAuthUserRegister) RegisterUser(login, password string) (*http.Cookie, error) {
+func (*MockinvalidAuthUserRegister) RegisterUser(ctx context.Context, login, password string) (*http.Cookie, error) {
 	return &http.Cookie{}, errors.New("ошибка регистрации")
 }
 
 type MockinvalidLoginAuthUserRegister struct{}
 
-func (*MockinvalidLoginAuthUserRegister) RegisterUser(login, password string) (*http.Cookie, error) {
+func (*MockinvalidLoginAuthUserRegister) RegisterUser(ctx context.Context, login, password string) (*http.Cookie, error) {
 	return &http.Cookie{}, model.ErrConflictLogin
 }
 
@@ -113,7 +114,7 @@ func TestRegister_RegisterHandler(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			register := Register{authUser: tt.authUser, serializer: serializerapiuser.NewRegisterSerializer(zap.NewNop()), logger: zap.NewNop()}
+			register := Register{authUser: tt.authUser, serializer: serializerapiuser.NewRegisterSerializer(), logger: zap.NewNop()}
 			handler.Post("/api/user/register", register.RegisterHandler)
 			srv := httptest.NewServer(handler)
 			defer srv.Close()

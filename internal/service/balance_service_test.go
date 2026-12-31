@@ -80,7 +80,7 @@ func TestBalanceService_UserBalance(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := NewBalanceService(tt.db)
 
-			got, err := svc.UserBalance("user-1")
+			got, err := svc.UserBalance(t.Context(), "user-1")
 
 			if tt.wantErr != "" {
 				require.ErrorContains(t, err, tt.wantErr)
@@ -148,7 +148,7 @@ func TestBalanceService_Withdraw(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := NewBalanceService(tt.db)
 
-			err := svc.Withdraw("user-1", tt.orderID, tt.sum)
+			err := svc.Withdraw(t.Context(), "user-1", tt.orderID, tt.sum)
 
 			if tt.wantErr != "" {
 				require.ErrorContains(t, err, tt.wantErr)
@@ -197,7 +197,7 @@ func TestBalanceService_UserWithdrawals(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := NewBalanceService(tt.db)
 
-			got, err := svc.UserWithdrawals("user-1")
+			got, err := svc.UserWithdrawals(t.Context(), "user-1")
 
 			if tt.err != "" {
 				require.ErrorContains(t, err, tt.err)

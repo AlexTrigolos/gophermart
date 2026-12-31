@@ -27,7 +27,7 @@ func TestValidateUser(t *testing.T) {
 		},
 		{
 			name:        "передан не json",
-			body:        "",
+			body:        "avc",
 			wantErrText: "не можем декодировать JSON тело запроса",
 			wantValue:   model.RequestUser{Login: "", Password: ""},
 		},
@@ -38,10 +38,22 @@ func TestValidateUser(t *testing.T) {
 			wantValue:   model.RequestUser{Login: "", Password: "qwerty123"},
 		},
 		{
+			name:        "передан длинный логин",
+			body:        `{"login":"` + strings.Repeat("a", 256) + `","password":"qwerty123"}`,
+			wantErrText: "переданный вами login слишком длинный",
+			wantValue:   model.RequestUser{Login: strings.Repeat("a", 256), Password: "qwerty123"},
+		},
+		{
 			name:        "не передан пароль",
 			body:        `{"login":"alex","password":""}`,
 			wantErrText: "переданный вами password пустой",
 			wantValue:   model.RequestUser{Login: "alex", Password: ""},
+		},
+		{
+			name:        "не передан пароль",
+			body:        `{"login":"alex","password":"` + strings.Repeat("a", 73) + `"}`,
+			wantErrText: "переданный вами password слишком длинный",
+			wantValue:   model.RequestUser{Login: "alex", Password: strings.Repeat("a", 73)},
 		},
 	}
 	for _, tt := range tests {

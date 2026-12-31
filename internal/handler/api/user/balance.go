@@ -1,20 +1,25 @@
 package handlerapiuser
 
 import (
+	"bytes"
+	"context"
+	"encoding/json"
 	"net/http"
+	"time"
 
-	"github.com/AlexTrigolos/gophermart/internal/auth"
+	"github.com/AlexTrigolos/gophermart/internal/config/middleware"
+	"github.com/AlexTrigolos/gophermart/internal/handler"
 	"github.com/AlexTrigolos/gophermart/internal/model"
 	serializerapiuser "github.com/AlexTrigolos/gophermart/internal/serializer/api/user"
 	"go.uber.org/zap"
 )
 
 type BalanceInfo interface {
-	UserBalance(userID string) (*model.UserBalance, error)
+	UserBalance(ctx context.Context, userID string) (*model.UserBalance, error)
 }
 
 type BalanceSerializer interface {
-	Serialize(w http.ResponseWriter, balance *model.UserBalance, err error)
+	Serialize(w http.ResponseWriter, balance bytes.Buffer)
 }
 
 type Balance struct {
@@ -24,18 +29,31 @@ type Balance struct {
 }
 
 func NewBalance(balance BalanceInfo, logger *zap.Logger) *Balance {
-	return &Balance{balance: balance, serializer: serializerapiuser.NewBalanceSerializer(logger), logger: logger}
+	return &Balance{balance: balance, serializer: serializerapiuser.NewBalanceSerializer(), logger: logger}
 }
 
 func (b *Balance) BalanceHandler(w http.ResponseWriter, r *http.Request) {
-	userID, ok := r.Context().Value(auth.CookieName).(string)
+	userID, ok := middleware.GetUser(r.Context())
 	if !ok {
 		b.logger.Error("пользователь не авторизован")
 		http.Error(w, http.StatusText(http.StatusUnauthorized), http.StatusUnauthorized)
 		return
 	}
 
-	userBalance, err := b.balance.UserBalance(userID)
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
 
-	b.serializer.Serialize(w, userBalance, err)
+	userBalance, err := b.balance.UserBalance(ctx, userID)
+	if err != nil {
+		handler.WriteError(w, b.logger, err)
+		return
+	}
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(userBalance); err != nil {
+		handler.WriteError(w, b.logger, err)
+		return
+	}
+
+	b.serializer.Serialize(w, buf)
 }

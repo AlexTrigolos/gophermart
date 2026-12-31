@@ -1,6 +1,7 @@
 package handlerapiuser
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -25,7 +26,7 @@ type mockWithdrawService struct {
 	gotSum  float64
 }
 
-func (m *mockWithdrawService) Withdraw(userID, orderID string, sum float64) error {
+func (m *mockWithdrawService) Withdraw(ctx context.Context, userID, orderID string, sum float64) error {
 	m.called = true
 	m.gotUser = userID
 	m.gotID = orderID
@@ -116,7 +117,7 @@ func TestWithdraw_WithdrawHandler(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			wd := Withdraw{withdraw: tt.svc, serializer: serializerapiuser.NewWithdrawSerializer(zap.NewNop()), logger: zap.NewNop()}
+			wd := Withdraw{withdraw: tt.svc, serializer: serializerapiuser.NewWithdrawSerializer(), logger: zap.NewNop()}
 
 			router := chi.NewRouter()
 			if tt.userID != "" {

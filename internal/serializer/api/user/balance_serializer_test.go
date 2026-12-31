@@ -1,8 +1,8 @@
 package serializerapiuser
 
 import (
-	"errors"
-	"math"
+	"bytes"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -10,16 +10,11 @@ import (
 	"github.com/AlexTrigolos/gophermart/internal/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.uber.org/zap"
 )
 
 func TestNewBalanceSerializer(t *testing.T) {
-	logger := zap.NewNop()
-
-	s := NewBalanceSerializer(logger)
-
+	s := NewBalanceSerializer()
 	require.NotNil(t, s)
-	assert.Equal(t, logger, s.logger)
 }
 
 func TestBalanceSerializer_Serialize(t *testing.T) {
@@ -43,32 +38,18 @@ func TestBalanceSerializer_Serialize(t *testing.T) {
 				response:    `{"current":1250.5,"withdrawn":300}` + "\n",
 			},
 		},
-		{
-			name: "ошибка получения баланса — 500",
-			err:  errors.New("сбой БД"),
-			want: want{
-				statusCode:  http.StatusInternalServerError,
-				contentType: "text/plain; charset=utf-8",
-				response:    "Internal Server Error\n",
-			},
-		},
-		{
-			name:    "NaN в балансе — кодировка падает, 500",
-			balance: &model.UserBalance{Balance: math.NaN(), Withdrawn: 300.00},
-			want: want{
-				statusCode:  http.StatusInternalServerError,
-				contentType: "text/plain; charset=utf-8",
-				response:    "Internal Server Error\n",
-			},
-		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := NewBalanceSerializer(zap.NewNop())
+			s := NewBalanceSerializer()
 			w := httptest.NewRecorder()
 
-			s.Serialize(w, tt.balance, tt.err)
+			var buf bytes.Buffer
+			err := json.NewEncoder(&buf).Encode(tt.balance)
+			require.Nil(t, err)
+
+			s.Serialize(w, buf)
 
 			assert.Equal(t, tt.want.statusCode, w.Code)
 			assert.Equal(t, tt.want.contentType, w.Header().Get("Content-Type"))

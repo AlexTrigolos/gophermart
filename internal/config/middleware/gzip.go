@@ -30,6 +30,7 @@ func (c *compressWriter) Header() http.Header {
 
 func (c *compressWriter) Write(p []byte) (int, error) {
 	if c.validContentType() {
+		c.w.Header().Set("Content-Encoding", "gzip")
 		return c.zw.Write(p)
 	}
 	return c.w.Write(p)
@@ -43,7 +44,10 @@ func (c *compressWriter) WriteHeader(statusCode int) {
 }
 
 func (c *compressWriter) Close() error {
-	return c.zw.Close()
+	if c.w.Header().Get("Content-Encoding") == "gzip" {
+		return c.zw.Close()
+	}
+	return nil
 }
 
 type compressReader struct {
@@ -85,7 +89,7 @@ func GzipMiddleware(h http.Handler) http.Handler {
 		if strings.Contains(r.Header.Get("Content-Encoding"), "gzip") {
 			cr, err := newCompressReader(r.Body)
 			if err != nil {
-				http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+				http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
 				return
 			}
 			defer cr.Close()

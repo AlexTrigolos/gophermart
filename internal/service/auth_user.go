@@ -2,9 +2,7 @@ package service
 
 import (
 	"context"
-	"errors"
 	"net/http"
-	"time"
 	"uuid"
 
 	"github.com/AlexTrigolos/gophermart/internal/auth"
@@ -35,27 +33,14 @@ func NewAuthUser(db DataBaseAuth, signer Signer) *AuthUser {
 	return &AuthUser{db: db, signer: signer, hasher: NewHasher()}
 }
 
-func (au *AuthUser) RegisterUser(login, password string) (*http.Cookie, error) {
+func (au *AuthUser) RegisterUser(ctx context.Context, login, password string) (*http.Cookie, error) {
 	hashed, err := au.hasher.Hash(password)
 	if err != nil {
 		return nil, err
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-
 	id := uuid.New().String()
-	for range 3 {
-		err = au.db.Register(ctx, id, login, string(hashed))
-
-		if errors.Is(err, model.ErrConflictLogin) {
-			return nil, err
-		} else if err == nil {
-			break
-		}
-
-		id = uuid.New().String()
-	}
+	err = au.db.Register(ctx, id, login, string(hashed))
 	if err != nil {
 		return nil, err
 	}
@@ -72,21 +57,11 @@ func (au *AuthUser) RegisterUser(login, password string) (*http.Cookie, error) {
 	return cookie, nil
 }
 
-func (au *AuthUser) LoginUser(login, password string) (*http.Cookie, error) {
+func (au *AuthUser) LoginUser(ctx context.Context, login, password string) (*http.Cookie, error) {
 	var user *model.DBUser
 	var err error
 
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-
-	for range 3 {
-		user, err = au.db.Login(ctx, login)
-		if errors.Is(err, model.ErrNoLoginUser) {
-			return nil, err
-		} else if err == nil {
-			break
-		}
-	}
+	user, err = au.db.Login(ctx, login)
 	if err != nil {
 		return nil, err
 	}
